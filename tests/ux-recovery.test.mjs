@@ -120,10 +120,16 @@ test('Community and replies use the same Möbius chat composer primitive', () =>
   assert.match(board, /SelectedImagesStrip selected=\{selectedImages\}/)
   assert.match(composer, /className="cn-composer-input-line"/)
   assert.match(theme, /\.cn-composer-pill \{[^}]*min-height: 48px;[^}]*border-radius: 24px;/s)
-  assert.match(theme, /\.cn-composer-pill:focus-within \{[^}]*box-shadow: 0 0 0 3px var\(--accent-dim\);/)
+  // Same focus as the shell composer: a brighter neutral edge, no glow.
+  assert.match(theme, /\.cn-composer-pill:focus-within \{[^}]*border-color: var\(--cn-focus-edge\);[^}]*box-shadow: none;/)
   // A 44px target that still draws the 40px send circle inside the pill.
   assert.match(theme, /\.cn-composer-send \{[^}]*width: 44px; height: 44px; margin: -2px;/s)
-  assert.match(theme, /\.cn-composer-send::before \{[^}]*inset: 2px;[^}]*background: var\(--accent\);/s)
+  // Send is the shell's inverted circle (--strong-fill / --strong-fg).
+  assert.match(theme, /\.cn-composer-send::before \{[^}]*inset: 2px;[^}]*background: var\(--cn-strong\);/s)
+  assert.match(theme, /--cn-strong: var\(--strong-fill, var\(--text\)\);/)
+  // A disabled send keeps its resting fill under the pointer.
+  assert.match(theme, /\.cn-composer-send:hover:not\(:disabled\)::before \{/)
+  assert.doesNotMatch(theme, /\.cn-composer-send:hover::before/)
   assert.match(theme, /\.cn-composer-attach \{[^}]*width: 48px; height: 48px;/s)
 })
 

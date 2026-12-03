@@ -5,7 +5,9 @@ import { pathToFileURL } from 'node:url'
 
 // Each fixture owns an offline document and disposable profile. Read its
 // completed #result directly: Chrome's CLI dump can hang after the page loads.
-export async function renderLayout(chrome, file, { width = 320, height = 860 } = {}) {
+// A fixture that needs real (trusted) input passes `drive`, which gets this
+// page's DevTools `send(method, params)` and returns the result instead.
+export async function renderLayout(chrome, file, { width = 320, height = 860, drive } = {}) {
   const browser = spawn(chrome, [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
     '--no-default-browser-check', '--disable-background-networking',
@@ -83,6 +85,7 @@ export async function renderLayout(chrome, file, { width = 320, height = 860 } =
     if (viewport.result.value.width !== width || viewport.result.value.height !== height) {
       throw new Error(`Layout viewport mismatch: requested ${width}x${height}, got ${JSON.stringify(viewport.result.value)}`)
     }
+    if (drive) return await drive((method, params) => command(method, params, sessionId))
     const result = await command('Runtime.evaluate', {
       expression: `new Promise(resolve => {
         const observer = new MutationObserver(read)
