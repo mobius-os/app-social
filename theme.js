@@ -1728,6 +1728,8 @@ export const CSS = `
 .cn-gm-menu button.is-danger { color: var(--danger-text, var(--danger)); }
 .cn-gm-menu button.is-danger svg { color: inherit; }
 .cn-gm-menu button.is-danger:hover, .cn-gm-menu button.is-danger:focus-visible { background: var(--danger-fill, var(--danger)); color: var(--accent-fg); }
+/* A purple ring vanishes on the red fill; the item's own ink stays legible. */
+.cn-gm-menu button.is-danger:focus-visible { outline-color: var(--accent-fg); }
 .cn-gm-menu-divider { height: 1px; margin: 5px 6px; background: var(--border); }
 @media (hover: none) { .cn-gm-menu button { min-height: 44px; } }
 

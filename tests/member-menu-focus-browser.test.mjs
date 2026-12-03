@@ -15,6 +15,23 @@ const PALETTES = {
 }
 const SHARED = "--font:sans-serif;--accent:#8b6cf7;--accent-fg:#ffffff;--danger-fill:#dc2626"
 
+// WCAG contrast of a computed colour against a (possibly translucent) fill
+// composited over the menu surface.
+const channels = value => {
+  const srgb = value.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/)
+  if (srgb) return [...srgb.slice(1, 4).map(c => Number(c) * 255), Number(srgb[4] ?? 1)]
+  const rgb = value.match(/^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/)
+  if (rgb) return [...rgb.slice(1, 4).map(Number), Number(rgb[4] ?? 1)]
+  throw new Error(`Unparsed colour ${value}`)
+}
+const over = (top, base) => { const [r, g, b, a] = channels(top), under = channels(base); return [r, g, b].map((c, i) => c * a + under[i] * (1 - a)) }
+const luminance = rgb => rgb.map(c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+  .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+const contrast = (ring, fill, surface) => {
+  const [a, b] = [luminance(over(ring, surface)), luminance(over(fill, surface))].sort((x, y) => y - x)
+  return (a + 0.05) / (b + 0.05)
+}
+
 // Real keys and a real pointer over CDP: :focus-visible follows the input
 // modality, which synthetic DOM events cannot set.
 async function drive(send) {
@@ -50,7 +67,8 @@ async function drive(send) {
   await until("document.querySelectorAll('.cn-gm-row').length === 2", 'the member rows')
   const colours = await evaluate(`(() => {
     const probe = value => { const p = document.createElement('i'); p.style.color = value; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c }
-    return { accent: probe('var(--accent)'), wash: probe('var(--cn-wash)'), danger: probe('var(--danger-fill)') }
+    return { accent: probe('var(--accent)'), wash: probe('var(--cn-wash)'), danger: probe('var(--danger-fill)'),
+      ink: probe('var(--accent-fg)'), surface: probe('var(--surface)') }
   })()`)
 
   // Pointer first, as a fresh visitor: a click opens the menu (focusing its
@@ -128,8 +146,13 @@ test('member menu shows a clear ring on keyboard focus and only the wash under t
         assert.equal(step.outlineStyle, 'solid', where)
         assert.equal(step.outlineWidth, '2px', where)
         assert.equal(step.outlineOffset, '-2px', where)
-        assert.equal(step.outlineColor, colours.accent, where)
+        // The inset ring sits on the item's own fill, so it must stand out from it.
+        const ratio = contrast(step.outlineColor, step.background, colours.surface)
+        assert.ok(ratio >= 3, `${step.label} ring is ${ratio.toFixed(2)}:1 on its fill; ${where}`)
       }
+      for (const step of steps.slice(0, 3)) assert.equal(step.outlineColor, colours.accent, where)
+      // On the red destructive fill the ring takes the item's own ink.
+      assert.equal(steps[3].outlineColor, colours.ink, where)
       assert.equal(steps[0].background, colours.wash, where)
       assert.equal(steps[3].background, colours.danger, where)
       assert.equal(clicked.focusVisible, false, where)
