@@ -16,6 +16,20 @@ export const CSS = `
   word-break: break-word; overflow-wrap: anywhere;
 }
 /* /mobius-ui:Root */
+/* Neutral roles: purple marks a detail (unread dots, counts, spinners, focus
+   rings, the brand), never an area. Selected, buttons and washes read from the
+   theme's neutral roles, with fallbacks for a shell that predates them.
+   Declared on :root so sheets and menus portaled to <body> share them. */
+:root {
+  --cn-btn: var(--btn-fill, var(--surface-2));
+  --cn-btn-hover: var(--btn-fill-hover, color-mix(in srgb, var(--surface-2) 88%, var(--text)));
+  --cn-btn-edge: var(--btn-edge, color-mix(in srgb, var(--text) 12%, transparent));
+  --cn-sel: var(--sel-fill, var(--surface-2));
+  --cn-wash: var(--hover-wash, color-mix(in srgb, var(--text) 6%, transparent));
+  --cn-focus-edge: var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border)));
+  --cn-strong: var(--strong-fill, var(--text));
+  --cn-strong-fg: var(--strong-fg, var(--bg));
+}
 .cn-root ::selection { background: color-mix(in srgb, var(--accent) 48%, transparent); color: var(--text); }
 .cn-scroll { order: 1; padding: 0 16px 24px; }
 .cn-scroll.is-board { padding-bottom: 0; }
@@ -129,10 +143,8 @@ export const CSS = `
 }
 .cn-avatar.is-group {
   border-radius: 14px;
-  background: linear-gradient(145deg,
-    color-mix(in srgb, var(--accent) 88%, #fff 8%),
-    color-mix(in srgb, var(--accent) 55%, #16102e));
-  color: #fff;
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--text);
 }
 
 /* ── Board: tighter, timeline-style rows ────────────────────────────────── */
@@ -185,8 +197,8 @@ export const CSS = `
 .cn-banned-screen h2 { margin: 0 0 8px; font-size: 19px; font-weight: 720; color: var(--danger-text, var(--danger)); }
 .cn-banned-screen p { margin: 0 auto; max-width: 440px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
 .cn-role-label.is-owner {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent-text, var(--accent));
+  background: var(--cn-sel);
+  color: var(--text);
 }
 .cn-own-actions {
   position: absolute; top: 7px; right: 0; display: flex; gap: 0;
@@ -222,10 +234,9 @@ export const CSS = `
 .cn-inline-edit { margin-top: 4px; }
 .cn-inline-edit-field {
   display: block; width: 100%; min-height: 40px; max-height: 320px; resize: none; overflow-y: auto;
-  padding: 9px 12px; border-radius: 12px; border: 1px solid var(--accent);
+  padding: 9px 12px; border-radius: 12px; border: 1px solid var(--cn-focus-edge);
   background: var(--surface); color: var(--text);
   font: inherit; font-size: 15px; line-height: 1.45;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .cn-inline-edit-field:focus { outline: none; }
 .cn-inline-edit-bar { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
@@ -293,9 +304,9 @@ export const CSS = `
   font-family: var(--font); font-size: 12.5px; font-weight: 650; cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
-.cn-react:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.cn-react:hover { background: var(--cn-wash); }
 .cn-react:active { transform: scale(0.94); }
-.cn-react.is-active { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.cn-react.is-active { color: var(--text); background: var(--cn-sel); }
 .cn-react:disabled { opacity: 0.46; cursor: default; transform: none; }
 .cn-reply-summary { padding-inline: 5px 10px; }
 .cn-reactions {
@@ -315,11 +326,12 @@ export const CSS = `
   background: transparent;
   transition: background .14s ease, border-color .14s ease;
 }
-.cn-reaction-chip:hover .cn-reaction-visual { background: var(--surface); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.cn-reaction-chip:hover .cn-reaction-visual { background: var(--surface); border-color: color-mix(in srgb, var(--text) 30%, var(--border)); }
 .cn-reaction-chip:active { transform: scale(.94); }
+/* Your own reaction: a grey chip with a brighter edge, never colour alone. */
 .cn-reaction-chip.is-reacted .cn-reaction-visual {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
-  background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent);
+  border-color: var(--cn-focus-edge);
+  background: var(--cn-sel); color: var(--text);
 }
 .cn-flat-emoji { width: 19px; height: 19px; display: block; object-fit: contain; }
 .cn-reaction-chip .cn-flat-emoji { width: 17px; height: 17px; }
@@ -353,8 +365,8 @@ export const CSS = `
   font-size: 20px; cursor: pointer; transition: background .12s ease, transform .12s ease;
 }
 .cn-reaction-grid .cn-flat-emoji { width: 21px; height: 21px; margin: auto; }
-.cn-reaction-grid button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); transform: translateY(-1px); }
-.cn-reaction-grid button.is-reacted { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.cn-reaction-grid button:hover { background: var(--cn-wash); transform: translateY(-1px); }
+.cn-reaction-grid button.is-reacted { background: var(--cn-sel); box-shadow: inset 0 0 0 1px var(--cn-focus-edge); }
 .cn-reply-avatars { display: inline-flex; padding-left: 4px; }
 .cn-reply-icon { width: 15px; height: 15px; flex: 0 0 auto; }
 .cn-reply-avatars .cn-avatar + .cn-avatar { margin-left: -7px; }
@@ -422,8 +434,8 @@ export const CSS = `
   transition: border-color .14s ease, background .14s ease;
 }
 .cn-link-preview:hover {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
-  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  border-color: color-mix(in srgb, var(--text) 30%, var(--border));
+  background: var(--cn-wash);
 }
 .cn-link-preview-mark {
   width: 30px; height: 30px; flex: 0 0 auto; display: grid; place-items: center;
@@ -457,8 +469,8 @@ export const CSS = `
   content: ""; position: absolute; top: 0; left: 57px; right: 4px; height: 1px;
   background: var(--border); opacity: 0.6;
 }
-.cn-row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
-.cn-row:active { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.cn-row:hover { background: var(--cn-wash); }
+.cn-row:active { background: color-mix(in srgb, var(--text) 10%, transparent); }
 .cn-row-copy { min-width: 0; flex: 1; }
 /* People rows: owners and admins see Ban on the right while hovering or focusing a row (always on touch). */
 .cn-people-item { position: relative; }
@@ -510,14 +522,15 @@ export const CSS = `
 .cn-row-avatar .cn-unread-count {
   position: absolute; right: -4px; top: -4px;
   min-width: 14px; height: 14px; padding: 0 2px; border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 28%, var(--surface)); color: var(--text);
+  background: var(--accent-fill, var(--accent)); color: var(--accent-fg);
   border: 2px solid var(--bg); box-sizing: content-box; font: 650 10px/1 var(--font); /* compact badge: below the 12px floor by design */
 }
 .cn-row-end { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; align-self: center; }
+/* Counts are a detail: a small solid badge, the same as the shell's bell. */
 .cn-unread-count {
   min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: var(--text);
+  background: var(--accent-fill, var(--accent)); color: var(--accent-fg);
   font: 700 12px/1 var(--font); font-variant-numeric: tabular-nums;
 }
 .cn-row-chevron { width: 16px; height: 16px; color: var(--muted); }
@@ -530,12 +543,12 @@ export const CSS = `
 .cn-fab {
   width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%;
   display: grid; place-items: center; cursor: pointer;
-  background: var(--accent-fill, var(--accent)); color: var(--accent-fg);
+  background: var(--cn-strong); color: var(--cn-strong-fg);
   transition: filter .14s ease, transform .1s ease;
 }
 .cn-fab svg { width: 24px; height: 24px; transition: transform .18s ease; }
 .cn-fab[aria-expanded="true"] svg { transform: rotate(45deg); }
-.cn-fab:hover { background: var(--accent-fill-hover, var(--accent-fill, var(--accent))); }
+.cn-fab:hover { background: color-mix(in srgb, var(--cn-strong) 86%, var(--cn-strong-fg)); }
 .cn-fab:active { transform: scale(.94); }
 .cn-view-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0 8px; }
 .cn-view-heading h2 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -0.025em; }
@@ -556,7 +569,7 @@ export const CSS = `
   color: var(--muted); transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .cn-search:focus-within {
-  border-color: var(--accent);
+  border-color: var(--cn-focus-edge);
   box-shadow: none;
 }
 .cn-search input {
@@ -710,7 +723,7 @@ export const CSS = `
 .cn-bubble-reply:hover { background: var(--surface-2, var(--surface)); color: var(--text); }
 .cn-bubble-actions { display: flex; align-items: center; flex: 0 0 auto; }
 .cn-message-line.is-mine .cn-bubble-actions { order: -1; }
-.cn-bubble-react[aria-expanded="true"] { opacity: 1; pointer-events: auto; color: var(--accent-text, var(--accent)); }
+.cn-bubble-react[aria-expanded="true"] { opacity: 1; pointer-events: auto; color: var(--text); background: var(--cn-sel); }
 /* Reactions get their own line, tucked under the bubble and indented past
    the avatar column; the 44px chips reach into the gap above. */
 .cn-message-reactions {
@@ -732,8 +745,8 @@ export const CSS = `
 .cn-message-reactions .cn-reaction-grid { grid-template-columns: repeat(auto-fill, 44px); }
 .cn-quote {
   margin: 0 0 7px; padding: 7px 9px; min-width: 0;
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border)); border-radius: 8px;
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface);
   color: var(--text); white-space: normal;
   user-select: text; -webkit-user-select: text; cursor: text;
 }
@@ -757,8 +770,8 @@ export const CSS = `
 .cn-reply-target {
   min-height: 62px; margin: 9px 12px 0; padding: 7px 5px 7px 12px;
   display: flex; align-items: center; gap: 10px;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border)); border-radius: 14px;
-  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  border: 1px solid var(--border); border-radius: 14px;
+  background: var(--surface);
 }
 .cn-reply-target-copy { min-width: 0; flex: 1; }
 .cn-reply-target-copy strong, .cn-reply-target-copy span { display: block; }
@@ -858,7 +871,7 @@ export const CSS = `
 .cn-msg-tool svg, .cn-msg-toolbar .cn-bubble-reply svg { width: 18px; height: 18px; }
 .cn-msg-tool .cn-flat-emoji, .cn-msg-tool img { width: 20px; height: 20px; font-size: 18px; line-height: 1; }
 .cn-msg-tool:hover, .cn-msg-toolbar .cn-bubble-reply:hover { background: var(--surface-2, color-mix(in srgb, var(--text) 8%, transparent)); color: var(--text); }
-.cn-msg-tool.is-reacted { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.cn-msg-tool.is-reacted { background: var(--cn-sel); box-shadow: inset 0 0 0 1px var(--cn-focus-edge); }
 .cn-msg-tool:focus-visible, .cn-msg-toolbar .cn-bubble-reply:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cn-msg-tool:disabled { opacity: .45; cursor: default; }
 .cn-msg-more { position: relative; display: flex; }
@@ -908,10 +921,10 @@ export const CSS = `
 /* A message being edited gets more room around its editor. */
 .cn-bubble.is-editing { padding: 14px 16px 12px; }
 .cn-bubble-editor-error { margin: 0; font-size: 13px; color: var(--danger-text, var(--danger)); }
-/* Soft glow on the message being pointed at (or whose toolbar is open). */
+/* A quiet ink edge on the message being pointed at (or whose toolbar is open). */
 .cn-bubble-wrap > .cn-bubble { transition: box-shadow .15s ease; }
 .cn-message-line:hover .cn-bubble, .cn-message-line:focus-within .cn-bubble, .cn-bubble-wrap:has(.cn-msg-toolbar.is-open) .cn-bubble {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 24%, transparent);
 }
 @media (prefers-reduced-motion: reduce) { .cn-msg-toolbar, .cn-bubble-wrap > .cn-bubble { transition: none; } }
 @media (hover: none) {
@@ -944,8 +957,8 @@ export const CSS = `
 .cn-profile-app-initial {
   width: 34px; height: 34px; border-radius: 9px; flex: 0 0 auto;
   display: flex; align-items: center; justify-content: center;
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--accent); font-size: 14px; font-weight: 760;
+  background: var(--surface-2);
+  color: var(--text); font-size: 14px; font-weight: 760;
 }
 .cn-profile-app-copy { min-width: 0; display: flex; flex: 1; flex-direction: column; gap: 2px; }
 .cn-profile-app-copy strong {
@@ -970,7 +983,7 @@ export const CSS = `
 }
 .cn-nav-item svg { width: 26px; height: 26px; }
 .cn-nav-item:hover { color: var(--text); }
-.cn-nav-item.is-active { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.cn-nav-item.is-active { color: var(--text); background: var(--cn-sel); }
 .cn-badge {
   position: absolute; top: 5px; right: calc(50% - 22px);
   min-width: 16px; height: 16px; padding: 0 4px;
@@ -989,14 +1002,14 @@ export const CSS = `
 .cn-welcome {
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 13px;
   margin: 14px 0 12px; padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
-  border-radius: 16px; background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: 16px; background: var(--surface);
 }
 .cn-welcome.is-quiet { border-color: var(--border); background: var(--surface); }
 .cn-welcome-mark {
   grid-row: 1 / span 2; display: flex; align-items: center; justify-content: center;
   width: 42px; height: 42px; border-radius: 14px;
-  background: color-mix(in srgb, var(--accent) 17%, var(--surface)); color: var(--accent);
+  background: var(--surface-2); color: var(--text);
 }
 .cn-welcome-mark svg { width: 23px; height: 23px; }
 .cn-welcome-copy { min-width: 0; }
@@ -1168,16 +1181,20 @@ export const CSS = `
 .cn-btn:active { transform: scale(0.97); }
 .cn-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cn-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
-.cn-btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-.cn-btn-primary:hover { filter: brightness(1.06); }
-.cn-btn-secondary { background: var(--surface-2, var(--surface)); }
-.cn-btn-secondary:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
-.cn-btn-ghost { background: transparent; border-color: transparent; color: var(--accent); }
-.cn-btn-ghost:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.cn-btn-primary { background: var(--cn-btn); border-color: var(--cn-btn-edge); color: var(--text); }
+.cn-btn-primary:hover { background: var(--cn-btn-hover); }
+.cn-btn-secondary { background: transparent; }
+.cn-btn-secondary:hover { border-color: color-mix(in srgb, var(--text) 30%, var(--border)); background: var(--cn-wash); }
+.cn-btn-ghost { background: transparent; border-color: transparent; color: var(--text); }
+.cn-btn-ghost:hover { background: var(--cn-wash); }
 .cn-btn-danger { background: var(--danger); border-color: var(--danger); color: var(--accent-fg); }
 .cn-btn-icon { width: 44px; padding: 0; border-radius: 50%; font-size: 18px; }
 /* /mobius-ui:Button */
 .cn-btn { border-radius: 999px; font-weight: 650; }
+/* Primary is filled and bold, secondary an outline at regular weight, so the
+   pair differs without colour. */
+.cn-btn.cn-btn-primary { font-weight: 720; }
+.cn-btn.cn-btn-secondary { font-weight: 500; }
 .cn-btn-block { width: 100%; min-height: 50px; border-radius: 999px; font-size: 15px; }
 
 /* mobius-ui:Input v1 — keep in sync; library candidate. Diverge below the marker only. */
@@ -1189,7 +1206,7 @@ export const CSS = `
   line-height: 1.5; transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .cn-input::placeholder, .cn-textarea::placeholder { color: var(--muted); }
-.cn-input:focus, .cn-textarea:focus { border-color: var(--accent); box-shadow: none; }
+.cn-input:focus, .cn-textarea:focus { border-color: var(--cn-focus-edge); box-shadow: none; }
 .cn-textarea { min-height: 120px; resize: vertical; }
 /* /mobius-ui:Input */
 .cn-input { border-radius: 13px; }
@@ -1204,8 +1221,8 @@ export const CSS = `
 .cn-empty-mark {
   width: 64px; height: 64px; margin-bottom: 10px; border-radius: 18px;
   display: flex; align-items: center; justify-content: center; font-size: 30px; line-height: 1;
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  background: var(--surface-2);
+  border: 1px solid var(--border);
 }
 .cn-empty-title { font-size: 17px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
 .cn-empty-text { margin: 0; font-size: 14px; line-height: 1.6; }
@@ -1216,8 +1233,8 @@ export const CSS = `
 }
 .cn-join-access .cn-empty-mark {
   width: 48px; height: 48px; margin-bottom: 6px; border-radius: 50%;
-  border: 0; background: color-mix(in srgb, var(--accent) 16%, var(--surface));
-  color: var(--accent-text, var(--accent));
+  border: 0; background: var(--surface-2);
+  color: var(--text);
 }
 .cn-join-access .cn-empty-mark svg { width: 20px; height: 20px; }
 .cn-join-access .cn-empty-text { max-width: 380px; }
@@ -1229,7 +1246,7 @@ export const CSS = `
 .cn-toast {
   position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 200;
   display: flex; align-items: center; gap: 12px; padding: 12px 16px;
-  background: var(--surface); border: 1px solid var(--accent); border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
   font-size: 14px; line-height: 1.5; box-shadow: none;
 }
 .cn-toast.is-success { border-color: var(--green); }
@@ -1326,7 +1343,7 @@ export const CSS = `
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 .cn-member-row input[type="checkbox"] {
-  width: 19px; height: 19px; accent-color: var(--accent); flex: 0 0 auto;
+  width: 19px; height: 19px; accent-color: var(--text); flex: 0 0 auto;
 }
 .cn-member-row .cn-row-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 
@@ -1347,7 +1364,7 @@ export const CSS = `
   display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 8px;
   font-size: 15px; font-weight: 600; cursor: pointer;
 }
-.cn-new-chat-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.cn-new-chat-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--text); }
 .cn-new-chat-toggle:has(input:disabled) { cursor: default; }
 .cn-group-member-list strong { font-size: 14px; }
 .cn-group-member-list .cn-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1368,9 +1385,9 @@ export const CSS = `
   color: var(--muted); background: var(--surface-2); border: 1px solid var(--border);
 }
 .cn-role-tag.is-admin {
-  color: var(--accent-text, var(--accent));
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--text);
+  background: var(--cn-sel);
+  border-color: color-mix(in srgb, var(--text) 24%, var(--border));
 }
 .cn-member-manage { flex: 0 0 auto; min-height: 44px; }
 .cn-member-sheet .cn-member-row { border-bottom: 0; }
@@ -1412,7 +1429,7 @@ export const CSS = `
 }
 /* Message box inside the People profile sheet. */
 .cn-profile-composer { max-width: none; margin-top: 18px; pointer-events: auto; }
-.cn-composer-pill:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+.cn-composer-pill:focus-within { border-color: var(--cn-focus-edge); box-shadow: none; }
 .cn-composer-pill.has-children { flex-direction: column; align-items: stretch; border-radius: 22px; }
 .cn-composer-input-line { display: flex; flex: 1; align-items: center; gap: 2px; width: 100%; min-width: 0; }
 .cn-composer-input-line textarea {
@@ -1428,16 +1445,16 @@ export const CSS = `
 .cn-composer-send {
   position: relative; width: 44px; height: 44px; margin: -2px; flex: 0 0 auto; align-self: flex-end; padding: 0;
   display: grid; place-items: center; border: 0; border-radius: 50%;
-  background: transparent; color: var(--accent-fg); cursor: pointer;
+  background: transparent; color: var(--cn-strong-fg); cursor: pointer;
   transition: filter .14s, transform .1s, opacity .14s;
 }
 .cn-composer-send::before {
   content: ''; position: absolute; inset: 2px; border-radius: 50%; pointer-events: none;
-  background: var(--accent);
+  background: var(--cn-strong);
 }
 .cn-composer-send svg { position: relative; width: 24px; height: 24px; }
 .cn-composer-send svg path { stroke: currentColor; stroke-width: .24; stroke-linejoin: round; }
-.cn-composer-send:hover { filter: brightness(1.07); }
+.cn-composer-send:hover:not(:disabled)::before { background: color-mix(in srgb, var(--cn-strong) 86%, var(--cn-strong-fg)); }
 .cn-composer-send:active { transform: scale(.92); }
 .cn-composer-send:disabled { opacity: .42; cursor: default; filter: none; transform: none; }
 .cn-composer-attach {
@@ -1480,7 +1497,8 @@ export const CSS = `
     flex-direction: row; gap: 0; border-radius: 12px;
   }
   .cn-header .cn-nav-item svg { width: 22px; height: 22px; }
-  .cn-header .cn-nav-item.is-active { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+  .cn-header .cn-nav-item.is-active { background: var(--cn-sel); color: var(--text); }
+  .cn-header .cn-nav-item.is-active svg path { stroke: currentColor; stroke-width: .6; stroke-linejoin: round; }
   .cn-header .cn-tab-label { display: none; }
   .cn-header-chip { min-width: 44px; max-width: 44px; width: 44px; min-height: 44px; padding: 0; justify-content: center; border: 0; background: transparent; }
   .cn-header-chip > span:not(.cn-avatar):not(.cn-header-chip-avatar-skeleton) { display: none; }
@@ -1509,7 +1527,7 @@ export const CSS = `
   flex: 1; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
   border: 1px solid var(--border); border-radius: 22px; background: var(--bg); color: var(--muted);
 }
-.cn-gif-search:focus-within { border-color: var(--accent); }
+.cn-gif-search:focus-within { border-color: var(--cn-focus-edge); }
 .cn-gif-search svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .cn-gif-search input {
   flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
@@ -1669,7 +1687,7 @@ export const CSS = `
   flex: 1 1 200px; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--muted);
 }
-.cn-gm-search:focus-within { border-color: var(--accent); }
+.cn-gm-search:focus-within { border-color: var(--cn-focus-edge); }
 .cn-gm-search svg { width: 16px; height: 16px; flex: 0 0 auto; }
 .cn-gm-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: 400 16px var(--font); min-height: 38px; }
 .cn-gm-search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
@@ -1703,7 +1721,9 @@ export const CSS = `
   font: 500 14px/1.2 var(--font); text-align: left; cursor: pointer;
 }
 .cn-gm-menu button svg { width: 17px; height: 17px; flex: 0 0 auto; color: var(--muted); }
-.cn-gm-menu button:hover, .cn-gm-menu button:focus-visible { background: var(--accent-fill, var(--accent)); color: var(--accent-fg); outline: none; }
+.cn-gm-menu button:hover, .cn-gm-menu button:focus-visible { background: var(--cn-wash); color: var(--text); }
+/* The pointer gets the quiet wash; keyboard focus also gets a clear inset ring. */
+.cn-gm-menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cn-gm-menu button:hover svg, .cn-gm-menu button:focus-visible svg { color: inherit; }
 .cn-gm-menu button.is-danger { color: var(--danger-text, var(--danger)); }
 .cn-gm-menu button.is-danger svg { color: inherit; }
