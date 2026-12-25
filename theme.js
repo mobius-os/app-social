@@ -797,6 +797,8 @@ export const CSS = `
 .cn-message-image { max-height: 320px; border-radius: 15px; }
 .cn-board-image { max-height: 520px; margin-top: 12px; border-radius: 14px; }
 .cn-board-image img { object-fit: contain; }
+/* A GIF fills the post's width; only one taller than the screen gets narrower. */
+.cn-board-image.is-gif { width: min(100%, calc(80vh * var(--media-ratio))); max-height: none; }
 
 /* Multi-image board gallery */
 .cn-gallery {
@@ -1088,7 +1090,7 @@ export const CSS = `
   position: absolute; inset: 0; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
   padding: max(18px, env(safe-area-inset-top)) 14px max(76px, env(safe-area-inset-bottom));
-  touch-action: none; cursor: zoom-in;
+  touch-action: none; cursor: zoom-in; container-type: size;
 }
 .cn-lightbox-stage.is-zoomed { cursor: grab; }
 .cn-lightbox-stage.is-zoomed:active { cursor: grabbing; }
@@ -1097,6 +1099,7 @@ export const CSS = `
   border-radius: 10px; user-select: none; will-change: transform;
   animation: cn-lightbox-image-in 0.16s ease-out both;
 }
+.cn-lightbox-stage > img.is-filling { width: min(100cqw, calc(100cqh * var(--media-ratio))); height: auto; }
 .cn-lightbox-close {
   position: absolute; z-index: 2; top: max(12px, env(safe-area-inset-top)); right: 12px;
   width: 46px; height: 46px; border: 1px solid rgba(255,255,255,0.2); border-radius: 50%;
@@ -1552,6 +1555,9 @@ export const CSS = `
 .cn-gif-powered { margin: 0; text-align: center; color: var(--muted); font-size: 12px; font-weight: 650; }
 .cn-gif-frame { position: relative; display: block; width: fit-content; max-width: min(100%, 280px); margin-top: 4px; }
 .cn-gif { display: block; max-width: 100%; max-height: 280px; min-width: 96px; min-height: 64px; border-radius: 14px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.cn-gif-still { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; visibility: hidden; }
+.cn-gif-frame.is-still .cn-gif { opacity: 0; }
+.cn-gif-frame.is-still .cn-gif-still { visibility: visible; }
 .cn-post-body .cn-gif-frame { max-width: min(100%, 360px); margin-top: 10px; }
 .cn-post-body .cn-gif { max-height: 360px; }
 .cn-gif-credit {

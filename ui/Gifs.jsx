@@ -5,6 +5,7 @@ import { fetchGifs, resolveGifKey, splitGifMessage, stagedGif } from '../gifs.js
 import { getGifKey } from '../api.js'
 import { keepMessageFocus } from './MessageInput.jsx'
 import { useModalFocus } from './modalFocus.js'
+import { useGifInFocus } from './gifFocus.js'
 
 // The composer's GIF button: a labelled text mark, since "GIF" is the domain
 // object itself rather than interface chrome.
@@ -36,14 +37,29 @@ export function SelectedGifStrip({ gif, onRemove, disabled = false }) {
 // Möbius without direct-site access, or KLIPY removed it), the link stays.
 export function KlipyGif({ url }) {
   const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const frameRef = useRef(null)
+  const stillRef = useRef(null)
+  const inFocus = useGifInFocus(frameRef, !failed)
+
+  // Canvas draws an animation's first frame, which covers it while it waits.
+  function showStill(event) {
+    const canvas = stillRef.current
+    canvas.width = event.currentTarget.naturalWidth
+    canvas.height = event.currentTarget.naturalHeight
+    canvas.getContext('2d')?.drawImage(event.currentTarget, 0, 0)
+    setLoaded(true)
+  }
+
   if (failed) {
     return <a className="cn-gif-fallback" href={url} target="_blank" rel="noopener noreferrer"
               onClick={(event) => event.stopPropagation()}>{url}</a>
   }
   return (
-    <span className="cn-gif-frame">
+    <span ref={frameRef} className={`cn-gif-frame${loaded && !inFocus ? ' is-still' : ''}`}>
       <img className="cn-gif" src={url} alt="GIF" loading="lazy" decoding="async"
-           referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+           referrerPolicy="no-referrer" onLoad={showStill} onError={() => setFailed(true)} />
+      <canvas ref={stillRef} className="cn-gif-still" aria-hidden="true" />
       <span className="cn-gif-credit" aria-hidden="true">KLIPY</span>
     </span>
   )

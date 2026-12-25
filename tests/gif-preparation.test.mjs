@@ -96,13 +96,13 @@ test('a real 20 MiB GIF retains original bytes while larger files fail before de
 const media = await readFile(new URL('../ui/Media.jsx', import.meta.url), 'utf8')
 const effect = media.split('function ManagedImage')[1].split('useEffect(() => {')[1].split('  }, [directUrl')[0]
 const click = media.split('function ManagedImage')[1].split('onClick={async () => {')[1].split('      }}')[0]
-test('quiet GIF previews open intact originals and release URLs when media unmounts', { skip: !chrome }, async () => {
+test('GIF still frames paint first, open intact originals and release URLs when media unmounts', { skip: !chrome }, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'social-gif-display-'))
   try {
     const file = join(directory, 'fixture.html')
     await writeFile(file, `<pre id="result"></pre><script>${limits};const MAX_BYTES${source}
       (async()=>{try {
-        const attachment={mime:'image/gif'},directUrl=null,gif=true,index=undefined,storagePath='private/original.gif';
+        const attachment={mime:'image/gif'},directUrl=null,gif=true,ratio=1.5,index=undefined,storagePath='private/original.gif';
         let postId=null,replyId=null,url=null,fullUrl=null,alt='photo attachment',opened=null,cleanup;
         let resolveLoaded;const loaded=()=>new Promise(resolve=>{resolveLoaded=resolve});
         const setUrl=value=>{url=value;if(value)resolveLoaded?.()},setFullUrl=value=>{fullUrl=value},setFailed=()=>{},reported={current:false};

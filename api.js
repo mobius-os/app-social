@@ -159,18 +159,18 @@ export const getFeed = (before = null, { background = false, signal } = {}) => {
 }
 // `mime` is the type the post records for a full image; it lets Social's
 // server ask the community host for the copy the site's CDN keeps.
-export const getBoardMedia = (postId, index, { thumbnail = false, mime } = {}) => {
+export const getBoardMedia = (postId, index, { thumbnail = false, mime, background = false } = {}) => {
   const path = index === undefined || index === null
     ? `board-media/${encodeURIComponent(postId)}`
     : `board-media/${encodeURIComponent(postId)}/${index}`
   const query = new URLSearchParams({ thumbnail: thumbnail ? 'true' : 'false' })
   if (!thumbnail && mime) query.set('mime', mime)
-  return call(`${path}?${query}`, {}, 'blob')
+  return call(`${path}?${query}`, { background }, 'blob')
 }
-export const getReplyMedia = (postId, replyId, { thumbnail = false, mime } = {}) => {
+export const getReplyMedia = (postId, replyId, { thumbnail = false, mime, background = false } = {}) => {
   const query = new URLSearchParams({ thumbnail: thumbnail ? 'true' : 'false' })
   if (!thumbnail && mime) query.set('mime', mime)
-  return call(`reply-media/${encodeURIComponent(postId)}/${encodeURIComponent(replyId)}?${query}`, {}, 'blob')
+  return call(`reply-media/${encodeURIComponent(postId)}/${encodeURIComponent(replyId)}?${query}`, { background }, 'blob')
 }
 export const reactToPost = (postId, emoji, replyId) =>
   call('reaction', { method: 'POST', body: JSON.stringify({
