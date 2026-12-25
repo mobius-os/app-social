@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import {
   Chat, X,
 } from '@openai/apps-sdk-ui/components/Icon'
+import { Alert, Button, ConfirmDialog, EmptyState, ErrorState } from '@mobius/ui'
 import { EditedMark, InlineEditor, OwnActions } from './OwnActions.jsx'
 import {
   editorHasChanges, editTargetShown, isEditTarget, postEditSettled, revokeLocalPreviews,
@@ -16,7 +17,6 @@ import {
   boardRefreshDelay, reactionKey, reconcileReplies, replyActionLabel,
   threadRefreshDelay, upsertReplyAttempt,
 } from '../reconciliation.js'
-import { useModalFocus } from './modalFocus.js'
 import { BoardImage, ReplyImage, prepareImage, SelectedImageStrip, SelectedImagesStrip } from './Media.jsx'
 import RichText from './RichText.jsx'
 import { membershipDuration } from '../profile.js'
@@ -242,12 +242,12 @@ function ProfilePreview({ host, seed, onClose, onViewProfile, onMessage, canMess
           </div>
           <div className="cn-profile-preview-actions">
             {canMessage && (
-              <button className="cn-btn cn-btn-primary" type="button"
-                      onClick={() => onMessage(profile.host, profile.handle)}>Message</button>
+              <Button size="sm"
+                      onClick={() => onMessage(profile.host, profile.handle)}>Message</Button>
             )}
-            <button className="cn-btn cn-btn-secondary" type="button" onClick={() => onViewProfile(host)}>
+            <Button variant="outline" size="sm" onClick={() => onViewProfile(host)}>
               Profile
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -331,7 +331,6 @@ export default function Board({
   // Start relaxed: the launch just delivered the feed, and every early poll
   // would queue ahead of avatars and history on the single service lane.
   const lastActivityAt = useRef(0)
-  const restoreDeleteFocus = useRef(true)
   const fileRef = useRef(null)
   const composerInputRef = useRef(null)
   const replyInputRef = useRef(null)
@@ -341,11 +340,6 @@ export default function Board({
   const stickToBottom = useRef(true)
   const initialScrollDone = useRef(false)
   const threadAnchor = useRef(null)
-  const deleteRef = useModalFocus(
-    Boolean(deleteTarget),
-    () => setDeleteTarget(null),
-    () => restoreDeleteFocus.current,
-  )
   replySendingRef.current = replySending
 
   useEffect(() => {
@@ -895,9 +889,6 @@ export default function Board({
     if (deleteTarget?.reply) return doDeleteReply()
     const post = deleteTarget
     if (!post) return
-    // The trigger is about to disappear. Do not restore focus to it: browsers
-    // may scroll the feed to a focused node just before React removes it.
-    restoreDeleteFocus.current = false
     // Remove it from view in the same commit as the dialog; restore it only if
     // the server rejects the deletion.
     setHiddenIds((prior) => new Set(prior).add(post.id))
@@ -946,7 +937,6 @@ export default function Board({
 
   async function doDeleteReply() {
     const { post, reply } = deleteTarget
-    restoreDeleteFocus.current = false
     setDeleteTarget(null)
     updateReplies(post.id, (prior) => withoutReply(prior, reply.id))
     focusItem(post.id)
@@ -1223,38 +1213,35 @@ export default function Board({
         <p className="cn-intent-status" role="status">Checking for a saved draft…</p>
       )}
       {intentState === 'error' && (
-        <div className="cn-intent-notice is-error" role="alert">
-          <div>
-            <strong>Saved draft unavailable</strong>
-            <span>Keep Social open while you continue, or try loading it again.</span>
-          </div>
-          <button className="cn-btn cn-btn-secondary" onClick={onRetryIntent}>Try again</button>
-        </div>
+        <Alert className="cn-notice" tone="danger" title="Saved draft unavailable"
+               actions={<Button variant="outline" size="sm" onClick={onRetryIntent}>Try again</Button>}>
+          Keep Social open while you continue, or try loading it again.
+        </Alert>
       )}
       {participationIntent && (
-        <section className="cn-intent-notice" aria-label="Pending community action">
-          <div>
-            <strong>{participationIntent.kind === 'post'
-              ? 'Your message draft is saved'
-              : participationIntent.kind === 'reply'
-                ? 'Your reply draft is saved'
-                : 'Your reaction is waiting'}</strong>
-            <span>{canInteract
+        <section aria-label="Pending community action">
+          <Alert className="cn-notice"
+                 title={participationIntent.kind === 'post'
+                   ? 'Your message draft is saved'
+                   : participationIntent.kind === 'reply'
+                     ? 'Your reply draft is saved'
+                     : 'Your reaction is waiting'}
+                 actions={<>
+                   <Button variant="outline" size="sm" onClick={resumeParticipation}
+                           disabled={handoffBusy || participationBusy}>
+                     {handoffBusy || participationBusy
+                       ? 'Please wait…'
+                       : participationActionLabel(participationStep(me), participationIntent.kind)}
+                   </Button>
+                   <Button variant="ghost" size="sm" onClick={onDiscardParticipation}
+                           disabled={handoffBusy || participationBusy}>
+                     Discard
+                   </Button>
+                 </>}>
+            {canInteract
               ? 'Nothing was shared automatically. Review the action when you’re ready.'
-              : 'Nothing was shared. Continue with your account when you’re ready.'}</span>
-          </div>
-          <div className="cn-intent-actions">
-            <button className="cn-btn cn-btn-ghost" onClick={onDiscardParticipation}
-                    disabled={handoffBusy || participationBusy}>
-              Discard
-            </button>
-            <button className="cn-btn cn-btn-secondary" onClick={resumeParticipation}
-                    disabled={handoffBusy || participationBusy}>
-              {handoffBusy || participationBusy
-                ? 'Please wait…'
-                : participationActionLabel(participationStep(me), participationIntent.kind)}
-            </button>
-          </div>
+              : 'Nothing was shared. Continue with your account when you’re ready.'}
+          </Alert>
         </section>
       )}
       {feedState === 'loading' && (
@@ -1268,21 +1255,15 @@ export default function Board({
         </div>
       )}
       {feedState === 'error' && (
-        <div className="cn-empty">
-          <div className="cn-empty-title">The community chat is unreachable</div>
-          <p className="cn-empty-text">Your community host couldn’t be reached right now.</p>
-          <button className="cn-btn cn-btn-secondary" onClick={() => onRefresh()}>Try again</button>
-        </div>
+        <ErrorState title="The community chat is unreachable" onRetry={() => onRefresh()}>
+          Your community host couldn’t be reached right now.
+        </ErrorState>
       )}
       {feedState === 'ready' && feed.length === 0 && !pending && (
-        <div className="cn-empty">
-          <div className="cn-empty-mark" aria-hidden="true"><Chat /></div>
-          <div className="cn-empty-title">The community is quiet</div>
-          <p className="cn-empty-text">
-            Messages from everyone in Social appear here. Say hello when
-            you’re ready to start the conversation.
-          </p>
-        </div>
+        <EmptyState icon={<Chat />} title="The community is quiet">
+          Messages from everyone in Social appear here. Say hello when
+          you’re ready to start the conversation.
+        </EmptyState>
       )}
       {feedState === 'ready' && hasEarlier && (
         <button className="cn-history-more" type="button" disabled={loadingEarlier}
@@ -1290,7 +1271,7 @@ export default function Board({
           {loadingEarlier ? 'Loading earlier messages…' : 'Load earlier messages'}
         </button>
       )}
-      {earlierError && <p className="cn-inline-error" role="alert">{earlierError} <button className="cn-btn cn-btn-secondary" type="button" onClick={loadEarlierPosts}>Try again</button></p>}
+      {earlierError && <p className="cn-inline-error" role="alert">{earlierError} <Button variant="outline" size="sm" onClick={loadEarlierPosts}>Try again</Button></p>}
       <div className="cn-feed">
         {chronologicalFeed.map((feedPost) => {
           const post = withPostEdit(feedPost, postEdits[feedPost.id])
@@ -1318,7 +1299,7 @@ export default function Board({
                   {(mine || moderating) && !editingPost && (
                     <OwnActions kind="message" disabled={handoffBusy || participationBusy || Boolean(editing?.saving)}
                       onEdit={mine && authorEdits ? () => startEdit(post.id, null, post.text) : null}
-                      onDelete={() => { restoreDeleteFocus.current = true; setDeleteTarget(post) }} />
+                      onDelete={() => { setDeleteTarget(post) }} />
                   )}
                 </div>
                 <div className="cn-post-body">
@@ -1383,7 +1364,7 @@ export default function Board({
                       {replyState === 'error' && (
                         <div className="cn-thread-loading">
                           <span>{replyError}</span>
-                          <button className="cn-btn cn-btn-secondary" onClick={() => loadReplies(post)}>Try again</button>
+                          <Button variant="outline" size="sm" onClick={() => loadReplies(post)}>Try again</Button>
                         </div>
                       )}
                       {replies.map((reply) => (
@@ -1401,7 +1382,7 @@ export default function Board({
                                 && !reply.id.startsWith('local-') && !isEditing(post.id, reply.id) && (
                                 <OwnActions kind="reply" compact disabled={handoffBusy || participationBusy || Boolean(editing?.saving)}
                                   onEdit={reply.host === me.host && authorEdits ? () => startEdit(post.id, reply, reply.text) : null}
-                                  onDelete={() => { restoreDeleteFocus.current = true; setDeleteTarget({ post, reply }) }} />
+                                  onDelete={() => { setDeleteTarget({ post, reply }) }} />
                               )}
                             </div>
                             {isEditing(post.id, reply.id)
@@ -1444,8 +1425,8 @@ export default function Board({
                         disabled={replySending || preparingReplyImage} onOpen={onOpenImage} />}
                       {replyGif.gif && <SelectedGifStrip gif={replyGif.gif} onRemove={removeReplyGif} disabled={replySending} />}
                     </Composer></ComposerFooter>
-                    <GifPicker open={replyGif.picking} onClose={replyGif.close} onPick={pickReplyGif} /></> : <button className="cn-btn cn-btn-primary cn-reply-join" type="button"
-                                      onClick={onJoin} disabled={joinBusy}>Join Social to reply</button>}
+                    <GifPicker open={replyGif.picking} onClose={replyGif.close} onPick={pickReplyGif} /></> : <Button size="sm" className="cn-reply-join"
+                                      onClick={onJoin} disabled={joinBusy}>Join Social to reply</Button>}
                   </section>
                 )}
                 </div>
@@ -1507,30 +1488,15 @@ export default function Board({
           <GifPicker open={postGif.picking} onClose={postGif.close} onPick={pickPostGif} />
         </> : <div className="cn-board-join">
           <span className="cn-board-join-text">Join to post, reply and react.</span>
-          <button className="cn-btn cn-btn-primary" type="button" onClick={onJoin}
-                  disabled={joinBusy}>Join</button>
+          <Button size="sm" onClick={onJoin}
+                  disabled={joinBusy}>Join</Button>
         </div>}
       </ComposerFooter>, composerMount)}
 
-      {deleteTarget && (
-        <div className="cn-scrim" role="dialog" aria-modal="true" aria-labelledby="cn-delete-title"
-             onClick={() => setDeleteTarget(null)}>
-          <div ref={deleteRef} tabIndex={-1} className="cn-sheet cn-confirm-sheet"
-               onClick={(e) => e.stopPropagation()}>
-            <div className="cn-grabber" aria-hidden="true" />
-            <h3 id="cn-delete-title" className="cn-sheet-title">{deleteTarget.reply ? 'Delete this reply?' : 'Delete this message?'}</h3>
-            <p className="cn-sheet-body">{deleteSheetText(deleteTarget, me?.host)}</p>
-            <div className="cn-sheet-actions">
-              <button className="cn-btn cn-btn-secondary" onClick={() => setDeleteTarget(null)}>
-                Cancel
-              </button>
-              <button className="cn-btn cn-btn-danger" onClick={doDelete}>
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog open={Boolean(deleteTarget)} tone="danger" confirmLabel="Delete"
+        title={deleteTarget?.reply ? 'Delete this reply?' : 'Delete this message?'}
+        message={deleteTarget ? deleteSheetText(deleteTarget, me?.host) : ''}
+        onCancel={() => setDeleteTarget(null)} onConfirm={doDelete} />
 
     </div>
   )

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, Mail, Search } from '@openai/apps-sdk-ui/components/Icon'
+import { ChevronDown, ChevronRight, Mail } from '@openai/apps-sdk-ui/components/Icon'
+import { Alert, Button, Checkbox, EmptyState, Input, LoadingState, SearchField } from '@mobius/ui'
 import { chatListTime, createGroup, searchPeople } from '../api.js'
 import GroupPicture from './GroupPicture.jsx'
 import { Avatar } from './Board.jsx'
@@ -163,17 +164,15 @@ export default function Messages({
 
   return (<>
     <div className={`cn-content cn-screen cn-inbox${creating ? ' has-dialog' : ''}`}>
-      {loadState === 'error' && <div className="cn-directory-error" role="alert">
-        <p>Conversations couldn’t be loaded. Your saved messages haven’t been removed.</p>
-        <button className="cn-btn cn-btn-secondary" onClick={onRetry}>Try again</button>
-      </div>}
-      {loadState === 'loading' && <div className="cn-center" role="status">Loading conversations…</div>}
+      {loadState === 'error' && <Alert className="cn-notice" tone="danger"
+        actions={<Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>}>
+        Conversations couldn’t be loaded. Your saved messages haven’t been removed.
+      </Alert>}
+      {loadState === 'loading' && <LoadingState label="Loading conversations…" />}
       {empty && loadState === 'ready' ? (
-        <div className="cn-empty">
-          <div className="cn-empty-mark" aria-hidden="true"><Mail /></div>
-          <div className="cn-empty-title">No conversations yet</div>
-          <p className="cn-empty-text">Find someone in People and say hello — your message goes straight to their server.</p>
-        </div>
+        <EmptyState icon={<Mail />} title="No conversations yet">
+          Find someone in People and say hello — your message goes straight to their server.
+        </EmptyState>
       ) : <>
         <InboxSection id="cn-inbox-requests" title="Requests" count={requests.length}
                       open={!closed.requests} onToggle={() => toggle('requests')}>
@@ -290,22 +289,18 @@ function NewConversationSheet({ me, canCreateGroup, onClose, onMessage, onCreate
   const visiblePeople = (people || []).filter(user => (user.handle || '').toLowerCase().includes(query.trim().replace(/^@/, '').toLowerCase()))
   const { action, disabled: actionDisabled } = plan
   return (
-    <div className="cn-scrim cn-scrim-plain" role="dialog" aria-modal="true" aria-label="New conversation" onClick={busy ? undefined : onClose}>
+    <div className="cn-scrim" role="dialog" aria-modal="true" aria-label="New conversation" onClick={busy ? undefined : onClose}>
       <form ref={sheetRef} tabIndex={-1} className="cn-sheet cn-group-create" onClick={event => event.stopPropagation()} onSubmit={submit}>
-        <div className="cn-grabber" aria-hidden="true" />
         {/* Outside the scrolling list, so it stays put while names scroll. */}
-          <div className="cn-search cn-new-chat-search">
-            <Search aria-hidden="true" />
-            <input value={query} onChange={event => setQuery(event.target.value)}
-                   type="search" autoComplete="off" spellCheck={false} enterKeyHint="search"
-                   placeholder="Search people by handle" aria-label="Search people" disabled={locked} />
-            {query && <button type="button" className="cn-search-clear" onClick={() => setQuery('')} aria-label="Clear people search">Clear</button>}
-          </div>
+        <h3 className="cn-sheet-title">New conversation</h3>
+        <SearchField className="cn-new-chat-search" value={query} onChange={setQuery}
+                     autoComplete="off" spellCheck={false} enterKeyHint="search"
+                     placeholder="Search people by handle" label="Search people" disabled={locked} />
         <div className="cn-group-create-body">
           {people === null && <div className="cn-group-status" role="status">Loading people…</div>}
           {peopleError && <div className="cn-directory-error" role="alert">
             <p>People couldn’t be loaded.</p>
-            <button type="button" className="cn-btn cn-btn-secondary" onClick={() => setPeopleAttempt(value => value + 1)}>Try again</button>
+            <Button variant="outline" onClick={() => setPeopleAttempt(value => value + 1)}>Try again</Button>
           </div>}
           {!peopleError && people?.length === 0 && <p className="cn-sheet-body">No one else is in your directory yet.</p>}
           {!!people?.length && <div className="cn-group-member-list">
@@ -319,25 +314,23 @@ function NewConversationSheet({ me, canCreateGroup, onClose, onMessage, onCreate
           </div>}
         </div>
         <div className="cn-group-create-footer">
-          {canCreateGroup && !created && <label className="cn-new-chat-toggle">
-            <input type="checkbox" checked={isGroup} disabled={locked || plan.groupForced}
-                   onChange={event => setAsGroup(event.target.checked)} />
-            <span>Create a group</span>
-          </label>}
+          {canCreateGroup && !created && <Checkbox className="cn-new-chat-toggle" label="Create a group"
+            checked={isGroup} disabled={locked || plan.groupForced}
+            onChange={event => setAsGroup(event.target.checked)} />}
           {isGroup && <div className="cn-new-chat-group">
             <label className="cn-field-label" htmlFor="cn-group-name">
               {plan.defaultName ? 'Group name (optional)' : 'Group name'} · {chosen.length === 0 ? 'just you for now' : chosen.length === 1 ? '1 person invited' : `${chosen.length} people invited`}
             </label>
-            <input id="cn-group-name" className="cn-input" value={name} onChange={event => setName(event.target.value)} maxLength={80}
+            <Input id="cn-group-name" value={name} onChange={event => setName(event.target.value)} maxLength={80}
                    placeholder={plan.defaultName || 'Name your group'} disabled={locked} />
             {!canCreateGroup && <p className="cn-meta">You can’t create groups right now.</p>}
           </div>}
           {error && <div className="cn-directory-error" role="alert">{error}</div>}
           <div className="cn-sheet-actions">
-            <button type="button" className="cn-btn cn-btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
-            <button className="cn-btn cn-btn-primary" type="submit" disabled={actionDisabled}>
+            <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+            <Button type="submit" disabled={actionDisabled}>
               {busy ? (created ? 'Opening…' : 'Creating…') : action}
-            </button>
+            </Button>
           </div>
         </div>
       </form>

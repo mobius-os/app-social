@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Search, Telescope } from '@openai/apps-sdk-ui/components/Icon'
+import { Telescope, X } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, EmptyState, ErrorState, IconButton, SearchField, Spinner } from '@mobius/ui'
 import { searchPeople, sendMessage, setCommunityRole, setMemberBan } from '../api.js'
 import { TEXT_LIMITS } from '../text_limits.js'
 import Composer from './Composer.jsx'
@@ -187,26 +188,15 @@ export default function People({
 
   return (
     <div className={`cn-content cn-screen${selectedHost ? ' has-dialog' : ''}`}>
-      <div className="cn-search">
-        <Search aria-hidden="true" />
-        <input
-          ref={peopleSearchRef}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          type="search" autoComplete="off" spellCheck={false}
-          placeholder="Search people by handle"
-          aria-label="Search people"
-        />
-        {query && <button className="cn-search-clear" onClick={() => setQuery('')} aria-label="Clear people search">Clear</button>}
-      </div>
+      <SearchField ref={peopleSearchRef} className="cn-people-search" value={query} onChange={setQuery}
+                   autoComplete="off" spellCheck={false}
+                   placeholder="Search people by handle" label="Search people" />
 
       {state === 'loading' && <p className="cn-search-status" role="status">Searching people…</p>}
       {state === 'error' && (
-        <div className="cn-empty">
-          <div className="cn-empty-title">Directory unavailable</div>
-          <p className="cn-empty-text">The global directory couldn’t be reached right now.</p>
-          <button className="cn-btn cn-btn-secondary" onClick={() => setSearchAttempt(attempt => attempt + 1)}>Try again</button>
-        </div>
+        <ErrorState title="Directory unavailable" onRetry={() => setSearchAttempt(attempt => attempt + 1)}>
+          The global directory couldn’t be reached right now.
+        </ErrorState>
       )}
 
       <div className="cn-people-list">
@@ -235,33 +225,28 @@ export default function People({
             </span>
           </button>
           {quickBan && (
-            <button type="button" className={`cn-ban-btn cn-quick-ban${isBanned(user.host) ? ' is-unban' : ''}`}
-                    disabled={roleBusy}
-                    aria-label={isBanned(user.host) ? `Unban ${who}` : `Ban ${who}`}
-                    onClick={() => changeBan(user, !isBanned(user.host))}>
-              {isBanned(user.host) ? 'Unban' : 'Ban'}
-            </button>
+            <span className="cn-quick-ban">
+              <Button size="sm" variant={isBanned(user.host) ? 'outline' : undefined} color={isBanned(user.host) ? undefined : 'danger'}
+                      disabled={roleBusy}
+                      aria-label={isBanned(user.host) ? `Unban ${who}` : `Ban ${who}`}
+                      onClick={() => changeBan(user, !isBanned(user.host))}>
+                {isBanned(user.host) ? 'Unban' : 'Ban'}
+              </Button>
+            </span>
           )}
           </div>
           )
         })}
         {state === 'ready' && (results || []).length === 0 && (
-          <div className="cn-empty">
-            <div className="cn-empty-mark" aria-hidden="true"><Telescope /></div>
-            <div className="cn-empty-title">No one found</div>
-            <p className="cn-empty-text">
-              Try a different handle. If your friend is missing, ask them to join global Social.
-            </p>
-            {query && query.includes('.') && (
-              <button
-                className="cn-btn cn-btn-primary"
-                style={{ marginTop: '0.75rem' }}
-                onClick={() => { const h = query.trim().replace(/^@/, ''); setSelectedHost(h); setSelectedSeed({ host: h }) }}
-              >
-                Connect with {query.trim()} directly
-              </button>
-            )}
-          </div>
+          <EmptyState icon={<Telescope />} title="No one found"
+                      actions={query && query.includes('.') && (
+                        <Button size="sm"
+                                onClick={() => { const h = query.trim().replace(/^@/, ''); setSelectedHost(h); setSelectedSeed({ host: h }) }}>
+                          Connect with {query.trim()} directly
+                        </Button>
+                      )}>
+            Try a different handle. If your friend is missing, ask them to join global Social.
+          </EmptyState>
         )}
       </div>
 
@@ -271,9 +256,9 @@ export default function People({
           <div ref={profileRef} tabIndex={-1} className="cn-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="cn-dialog-head">
               <h3 className="cn-sheet-title">Profile</h3>
-              <button className="cn-btn cn-btn-ghost" onClick={closeProfile}>Close</button>
+              <IconButton label="Close" icon={<X aria-hidden="true" />} onClick={closeProfile} />
             </div>
-            {profileState === 'loading'  && <div className="cn-center"><div className="cn-spinner" /></div>}
+            {profileState === 'loading'  && <div className="cn-center"><Spinner size={24} label="Loading profile" /></div>}
             {profileState === 'error' && (
               <>
                 <h3 className="cn-sheet-title">Profile unavailable</h3>
@@ -281,7 +266,7 @@ export default function People({
                   This person couldn’t be reached. They may be offline right now.
                 </p>
                 <div className="cn-sheet-actions">
-                  <button className="cn-btn cn-btn-secondary" onClick={() => setProfileAttempt(attempt => attempt + 1)}>Try again</button>
+                  <Button variant="outline" size="sm" onClick={() => setProfileAttempt(attempt => attempt + 1)}>Try again</Button>
                 </div>
               </>
             )}
@@ -321,21 +306,21 @@ export default function People({
                           and only the new owner can change roles after this.
                         </p>
                         <div className="cn-sheet-actions">
-                          <button className="cn-btn cn-btn-secondary" disabled={roleBusy}
-                                  onClick={() => setConfirmHandover(false)}>Cancel</button>
-                          <button className="cn-btn cn-btn-danger" disabled={roleBusy}
-                                  onClick={() => changeRole(profile, 'owner')}>Make owner</button>
+                          <Button variant="outline" size="sm" disabled={roleBusy}
+                                  onClick={() => setConfirmHandover(false)}>Cancel</Button>
+                          <Button color="danger" size="sm" disabled={roleBusy}
+                                  onClick={() => changeRole(profile, 'owner')}>Make owner</Button>
                         </div>
                       </>
                     ) : (
                       <div className="cn-sheet-actions">
                         {isOwner && (roleOf(profile.host) === 'admin'
-                          ? <button className="cn-btn cn-btn-secondary" disabled={roleBusy}
-                                    onClick={() => changeRole(profile, 'none')}>Remove admin</button>
-                          : <button className="cn-btn cn-btn-secondary" disabled={roleBusy}
-                                    onClick={() => changeRole(profile, 'admin')}>Make admin</button>)}
-                        {isOwner && <button className="cn-btn cn-btn-ghost" disabled={roleBusy}
-                                            onClick={() => setConfirmHandover(true)}>Make owner…</button>}
+                          ? <Button variant="outline" size="sm" disabled={roleBusy}
+                                    onClick={() => changeRole(profile, 'none')}>Remove admin</Button>
+                          : <Button variant="outline" size="sm" disabled={roleBusy}
+                                    onClick={() => changeRole(profile, 'admin')}>Make admin</Button>)}
+                        {isOwner && <Button variant="ghost" size="sm" disabled={roleBusy}
+                                            onClick={() => setConfirmHandover(true)}>Make owner…</Button>}
                       </div>
                     )}
                   </section>

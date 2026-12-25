@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronLeft, SettingsCog } from '@openai/apps-sdk-ui/components/Icon'
+import { Chat, ChevronLeft, SettingsCog } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, EmptyState, IconButton } from '@mobius/ui'
 import {
   acceptGroupInvitation, clearGroupUnread, clockTime, declineGroupInvitation,
   editGroupMessage, getGroup, getPeer, listGroupMessages, reactToGroupMessage, requestStatus, retryGroupMessage,
@@ -184,28 +185,25 @@ export default function GroupThread({
       </div>
       {requestError && <p className="cn-request-error" role="alert">{requestError}</p>}
       <div className="cn-request-actions">
-        <button className="cn-btn cn-btn-primary" type="button" disabled={!!requestBusy}
+        <Button size="sm" disabled={!!requestBusy}
                 onClick={() => decideInvitation('accept')}>
           {requestBusy === 'accept' ? 'Joining…' : 'Accept and join'}
-        </button>
-        <button className="cn-btn cn-btn-secondary" type="button" disabled={!!requestBusy}
-                onClick={() => decideInvitation('decline')}>Decline</button>
+        </Button>
+        <Button variant="outline" size="sm" disabled={!!requestBusy}
+                onClick={() => decideInvitation('decline')}>Decline</Button>
       </div>
     </section>
   )
   const emptyState = (
-    <div className="cn-empty">
-      <div className="cn-empty-title">Say hello</div>
-      <p className="cn-empty-text">
+    <EmptyState icon={<Chat />} title="Say hello">
         Messages go to the group’s home server and on to every member’s own server.
-      </p>
-    </div>
+    </EmptyState>
   )
 
   return (
     <div className={`cn-thread cn-screen${details ? ' has-dialog' : ''}`}>
       <div className="cn-thread-back-row">
-        <button type="button" className="cn-back-link" onClick={onBack} aria-label="Back to Chats">
+        <button type="button" className="m-back" onClick={onBack} aria-label="Back to Chats">
           <ChevronLeft aria-hidden="true" /><span>Chats</span>
         </button>
       </div>
@@ -215,10 +213,8 @@ export default function GroupThread({
           <span className="cn-person-name">{currentGroup.name}</span>
           <span className="cn-meta cn-group-members-line" title={memberNames}>{currentGroup.deleted_at ? 'Group closed' : currentGroup.removed_at ? 'Removed' : `${memberCount} ${memberCount === 1 ? 'person' : 'people'}${memberNames ? ` · ${memberNames}` : ''}`}</span>
         </span>
-        <button type="button" className="cn-header-cog" onClick={() => setDetails(true)} aria-label="Group settings"
-                title="Group settings" aria-haspopup="dialog">
-          <SettingsCog aria-hidden="true" />
-        </button>
+        <IconButton label="Group settings" icon={<SettingsCog aria-hidden="true" />}
+                    onClick={() => setDetails(true)} aria-haspopup="dialog" />
       </div>
       <MessageTimeline timeline={timeline} header={invitationPanel} empty={emptyState}>
         {rendered}

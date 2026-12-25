@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Chat, Globe, Users } from '@openai/apps-sdk-ui/components/Icon'
+import { Alert, AppHeader, AppIcon, AppShell, Button, EmptyState, useToast } from '@mobius/ui'
 import { CSS } from './theme.js'
 import * as api from './api.js'
 import Board, { Avatar } from './ui/Board.jsx'
@@ -26,12 +27,11 @@ function ParticipationNotice({ me, state, busy, onJoin, onCheck }) {
 
   if (state === 'error') {
     return (
-      <section className="cn-welcome is-quiet" aria-label="Account status unavailable">
-        <div className="cn-welcome-copy">
-          <h2>Keep browsing</h2>
-          <p>Your account details couldn’t be checked. The public board is still available.</p>
-        </div>
-        <button className="cn-btn cn-btn-secondary" onClick={onCheck}>Check again</button>
+      <section aria-label="Account status unavailable">
+        <Alert className="cn-notice" title="Keep browsing"
+               actions={<Button variant="outline" size="sm" onClick={onCheck}>Check again</Button>}>
+          Your account details couldn’t be checked. The public board is still available.
+        </Alert>
       </section>
     )
   }
@@ -43,16 +43,17 @@ function ParticipationNotice({ me, state, busy, onJoin, onCheck }) {
     if (me.registration === 'registered') return null
     const missing = me.registration === 'missing'
     return (
-      <section className="cn-welcome" aria-labelledby="cn-registration-title">
-        <div className="cn-welcome-copy">
-          <h2 id="cn-registration-title">{missing ? 'Finish joining Social' : 'Directory unavailable'}</h2>
-          <p>{missing
+      <section aria-label={missing ? 'Finish joining Social' : 'Directory unavailable'}>
+        <Alert className="cn-notice" title={missing ? 'Finish joining Social' : 'Directory unavailable'}
+               actions={(
+                 <Button size="sm" onClick={missing ? onJoin : onCheck} disabled={busy}>
+                   {busy ? (missing ? 'Joining…' : 'Checking…') : missing ? 'Try joining again' : 'Check again'}
+                 </Button>
+               )}>
+          {missing
             ? 'Your profile is not listed yet. Try joining again so people can find you. Your saved conversations are unchanged.'
-            : 'We couldn’t check whether your profile is listed. Your saved conversations are still available.'}</p>
-        </div>
-        <button className="cn-btn cn-btn-primary" onClick={missing ? onJoin : onCheck} disabled={busy}>
-          {busy ? (missing ? 'Joining…' : 'Checking…') : missing ? 'Try joining again' : 'Check again'}
-        </button>
+            : 'We couldn’t check whether your profile is listed. Your saved conversations are still available.'}
+        </Alert>
       </section>
     )
   }
@@ -63,17 +64,16 @@ function ParticipationNotice({ me, state, busy, onJoin, onCheck }) {
 function JoinAccess({ area, me, loading, busy, error, onJoin }) {
   return (
     <div className="cn-content cn-screen">
-      <div className="cn-empty cn-join-access">
-        <div className="cn-empty-mark" aria-hidden="true">{area === 'Chats' ? <Chat /> : <Users />}</div>
-        <h2 className="cn-empty-title">Join Social to see {area}</h2>
-        <p className="cn-empty-text">Community is open to read. Join to see {area.toLowerCase()} and take part.</p>
-        <button className="cn-btn cn-btn-primary" type="button" onClick={onJoin}
-                disabled={loading || busy}>
-          {loading ? 'Checking account…' : busy ? 'Joining…' : 'Join Social'}
-        </button>
-        {error && <p className="cn-inline-error" role="alert">{error}</p>}
-        {!loading && me?.handle && <p className="cn-join-privacy">Joining shares @{me.handle} and your profile photo, not your name or email.</p>}
-      </div>
+      <EmptyState icon={area === 'Chats' ? <Chat /> : <Users />} title={`Join Social to see ${area}`}
+                  actions={(
+                    <Button onClick={onJoin} disabled={loading || busy}>
+                      {loading ? 'Checking account…' : busy ? 'Joining…' : 'Join Social'}
+                    </Button>
+                  )}>
+        Community is open to read. Join to see {area.toLowerCase()} and take part.
+      </EmptyState>
+      {error && <p className="cn-inline-error cn-join-note" role="alert">{error}</p>}
+      {!loading && me?.handle && <p className="cn-join-note">Joining shares @{me.handle} and your profile photo, not your name or email.</p>}
     </div>
   )
 }
@@ -94,6 +94,14 @@ function MainNavigation({ className = '', tab, unread, boardActivity, onSelect }
       </button>
     </nav>
   )
+}
+
+// The app's own messages go through the shell's toast region, which lives
+// inside AppShell; this hands its show() back to the App around it.
+function ToastBridge({ showRef }) {
+  const toast = useToast()
+  useLayoutEffect(() => { showRef.current = toast.show }, [toast, showRef])
+  return null
 }
 
 export default function App({ appId, token }) {
@@ -150,7 +158,7 @@ export default function App({ appId, token }) {
   const [version, setVersion] = useState(0)
   const [boardActivity, setBoardActivity] = useState(false)
   const seenActivity = useRef(null)
-  const [toast, setToast] = useState(null)
+  const toastShow = useRef(null)
   const [lightbox, setLightbox] = useState(null)
   const [profileRequest, setProfileRequest] = useState(null)
   const [composing, setComposing] = useState(false)
@@ -162,7 +170,6 @@ export default function App({ appId, token }) {
   // The shell hides background panes without changing document visibility.
   const [foreground, setForeground] = useState(true)
   const onShellMessage = useRef(null)
-  const toastTimer = useRef(null)
   const readySignalled = useRef(false)
   const freshFeedLoaded = useRef(false)
   // Serialized posts + cursor last persisted to cache/board.json. Background
@@ -175,9 +182,7 @@ export default function App({ appId, token }) {
   const hasPrivateAccess = Boolean(me?.joined && me?.registration !== 'missing')
 
   function showToast(text, kind) {
-    setToast({ text, kind })
-    clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(null), 2600)
+    toastShow.current?.(text, { tone: kind === 'error' ? 'danger' : kind })
   }
 
   async function loadMe({ background = false, verified = null } = {}) {
@@ -677,15 +682,9 @@ export default function App({ appId, token }) {
   // ── render ────────────────────────────────────────────────────────────────
   // The Social header and tabs stay on screen while a chat is open; a chat
   // counts as the Chats tab, and choosing any tab leaves the chat.
+  const appIcon = <AppIcon src={appIconUrl || undefined} name="Social" size={34} />
   const renderHeader = (activeTab, onSelect) => (
-    <>
-      <header className="cn-header">
-        <div className="cn-brand">
-          {appIconUrl
-            ? <img className="cn-app-icon" src={appIconUrl} alt="" draggable="false" />
-            : <span className="cn-mark" aria-hidden="true"><span className="cn-mark-orbit" /></span>}
-          <h1 className="cn-title">Social</h1>
-        </div>
+    <AppHeader className="cn-header" title="Social" icon={appIcon} actions={<>
         <MainNavigation className="cn-nav-wide" tab={activeTab} unread={unread}
                         boardActivity={boardActivity} onSelect={onSelect} />
         <MainNavigation className="cn-nav-mobile" tab={activeTab} unread={unread}
@@ -701,13 +700,11 @@ export default function App({ appId, token }) {
             <span>{`@${me.handle}`}</span>
           </div>
         ) : null}
-      </header>
+      </>}>
       {!canParticipate && meState !== 'loading' && (
-        <div className="cn-header-extra">
-          <p className="cn-header-note">Community is open to read. Join to message and open Chats and People.</p>
-        </div>
+        <p className="cn-header-note">Community is open to read. Join to message and open Chats and People.</p>
       )}
-    </>
+    </AppHeader>
   )
   function leaveThreadFor(next) {
     closeThread()
@@ -716,27 +713,20 @@ export default function App({ appId, token }) {
 
   if (bannedFromCommunity) {
     return (
-      <div className="cn-root"><style>{CSS}</style>
-        <header className="cn-header">
-          <div className="cn-brand">
-            {appIconUrl
-              ? <img className="cn-app-icon" src={appIconUrl} alt="" draggable="false" />
-              : <span className="cn-mark" aria-hidden="true"><span className="cn-mark-orbit" /></span>}
-            <h1 className="cn-title">Social</h1>
-          </div>
-        </header>
+      <AppShell className="cn-root" bodyClassName="cn-body" header={<AppHeader className="cn-header" title="Social" icon={appIcon} />}>
+        <style>{CSS}</style>
         <section className="cn-banned-screen" role="alert" aria-labelledby="cn-banned-title">
           <h2 id="cn-banned-title">You’ve been banned from this Community</h2>
           <p>An owner or admin has banned you. You can’t read or post on the Community, find people, or send messages.</p>
         </section>
-      </div>
+      </AppShell>
     )
   }
 
   if (thread && canParticipate) {
     return (
-      <div className="cn-root"><style>{CSS}</style>
-        {renderHeader('messages', leaveThreadFor)}
+      <AppShell className="cn-root" bodyClassName="cn-body" header={renderHeader('messages', leaveThreadFor)}>
+        <style>{CSS}</style><ToastBridge showRef={toastShow} />
         {thread.kind === 'group' ? (
           <GroupThread
             key={thread.group.gid}
@@ -764,16 +754,14 @@ export default function App({ appId, token }) {
             onOpenImage={openLightbox}
           />
         )}
-        {toast && <div className={`cn-toast${toast.kind ? ` is-${toast.kind}` : ''}`} role="status">{toast.text}</div>}
         <Lightbox image={lightbox} onClose={() => setLightbox(null)} />
-      </div>
+      </AppShell>
     )
   }
 
   return (
-    <div className="cn-root">
-      <style>{CSS}</style>
-      {renderHeader(tab, selectTab)}
+    <AppShell className="cn-root" bodyClassName="cn-body" header={renderHeader(tab, selectTab)}>
+      <style>{CSS}</style><ToastBridge showRef={toastShow} />
 
       <div ref={boardScrollRef} className={`cn-scroll${tab === 'board' ? ' is-board' : ''}`}>
         {tab === 'board' && <div className="cn-content">
@@ -847,8 +835,7 @@ export default function App({ appId, token }) {
 
       {tab === 'board' && <div ref={setComposerMount} className="cn-board-composer-mount" />}
 
-      {toast && <div className={`cn-toast${toast.kind ? ` is-${toast.kind}` : ''}`} role="status">{toast.text}</div>}
       <Lightbox image={lightbox} onClose={() => setLightbox(null)} />
-    </div>
+    </AppShell>
   )
 }

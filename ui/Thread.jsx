@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronLeft, Lock } from '@openai/apps-sdk-ui/components/Icon'
+import { Chat, ChevronLeft, Lock } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, EmptyState } from '@mobius/ui'
 import {
   acceptMessageRequest, blockMessageRequest, clearUnread, clockTime,
   declineMessageRequest, editMessage, getPeer, listMessages, reactToMessage, retryMessage, sendMessage,
@@ -142,39 +143,36 @@ export default function Thread({
       </div>
       {requestError && <p className="cn-request-error" role="alert">{requestError}</p>}
       <div className="cn-request-actions">
-        <button className="cn-btn cn-btn-primary" type="button" disabled={!!requestBusy}
+        <Button size="sm" disabled={!!requestBusy}
                 onClick={() => decideRequest('accept')}>
           {requestBusy === 'accept' ? 'Accepting…' : 'Accept'}
-        </button>
-        <button className="cn-btn cn-btn-secondary" type="button" disabled={!!requestBusy}
-                onClick={() => decideRequest('decline')}>Decline</button>
-        <button className="cn-btn cn-btn-ghost is-danger" type="button" disabled={!!requestBusy}
-                onClick={() => decideRequest('block')}>Block</button>
+        </Button>
+        <Button variant="outline" size="sm" disabled={!!requestBusy}
+                onClick={() => decideRequest('decline')}>Decline</Button>
+        <Button variant="ghost" color="danger" size="sm" disabled={!!requestBusy}
+                onClick={() => decideRequest('block')}>Block</Button>
       </div>
     </section>
   )
   const emptyState = (
-    <div className="cn-empty">
-      <div className="cn-empty-title">Say hello</div>
-      <p className="cn-empty-text">
+    <EmptyState icon={<Chat />} title="Say hello">
         {encryptionActive
           ? 'Messages are end-to-end encrypted.'
           : handle
             ? `Your message travels straight to ${displayName}’s own server — no one in between.`
             : 'Your message travels straight to this person’s own server — no one in between.'}
-      </p>
-    </div>
+    </EmptyState>
   )
 
   return (
     <div className="cn-thread">
       <div className="cn-thread-back-row">
-        <button type="button" className="cn-back-link" onClick={onBack} aria-label="Back to Chats">
+        <button type="button" className="m-back" onClick={onBack} aria-label="Back to Chats">
           <ChevronLeft aria-hidden="true" /><span>Chats</span>
         </button>
       </div>
       <div className="cn-thread-bar">
-        <Avatar name={displayName} host={requestPending ? undefined : peer} size="small" remote />
+        <Avatar name={handle || displayName} host={requestPending ? undefined : peer} size="small" remote />
         <span className="cn-thread-person">
           <span className="cn-thread-name">
             <span className="cn-person-name">{displayName}</span>

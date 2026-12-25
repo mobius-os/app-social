@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Search, X } from '@openai/apps-sdk-ui/components/Icon'
+import { X } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, IconButton, SearchField } from '@mobius/ui'
 import { fetchGifs, resolveGifKey, splitGifMessage, stagedGif } from '../gifs.js'
 import { getGifKey } from '../api.js'
 import { keepMessageFocus } from './MessageInput.jsx'
@@ -136,17 +137,11 @@ export function GifPicker({ open, onClose, onPick }) {
     <div className="cn-scrim cn-gif-scrim" onClick={onClose}>
       <div className="cn-sheet cn-gif-sheet" role="dialog" aria-modal="true" aria-label="Choose a GIF"
            ref={dialogRef} tabIndex={-1} onClick={(event) => event.stopPropagation()}>
-        <div className="cn-grabber" aria-hidden="true" />
         <div className="cn-gif-head">
-          <label className="cn-gif-search">
-            <Search aria-hidden="true" />
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-                   placeholder="Search KLIPY" aria-label="Search KLIPY" autoComplete="off"
-                   enterKeyHint="search" inputMode="search" maxLength={100} disabled={!available} />
-          </label>
-          <button className="cn-icon-btn cn-gif-close" type="button" onClick={onClose} aria-label="Close">
-            <X aria-hidden="true" />
-          </button>
+          <SearchField className="cn-gif-search" value={query} onChange={setQuery}
+                       placeholder="Search KLIPY" label="Search KLIPY" autoComplete="off"
+                       enterKeyHint="search" inputMode="search" maxLength={100} disabled={!available} />
+          <IconButton label="Close" icon={<X aria-hidden="true" />} onClick={onClose} />
         </div>
         <p className="cn-gif-heading">{searching ? 'Results' : 'Trending'}</p>
         {key.status === 'unconfigured' ? (
@@ -154,7 +149,7 @@ export function GifPicker({ open, onClose, onPick }) {
         ) : key.status === 'error' ? (
           <div className="cn-gif-note" role="alert">
             <p>{key.error}</p>
-            <button className="cn-btn cn-btn-secondary" type="button" onClick={() => setKeyAttempt((n) => n + 1)}>Try again</button>
+            <Button variant="outline" size="sm" onClick={() => setKeyAttempt((n) => n + 1)}>Try again</Button>
           </div>
         ) : !available ? (
           <div className="cn-gif-grid" aria-busy="true">
@@ -163,7 +158,7 @@ export function GifPicker({ open, onClose, onPick }) {
         ) : status === 'error' && !gifs.length ? (
           <div className="cn-gif-note" role="alert">
             <p>{error}</p>
-            <button className="cn-btn cn-btn-secondary" type="button" onClick={() => load(query, 1)}>Try again</button>
+            <Button variant="outline" size="sm" onClick={() => load(query, 1)}>Try again</Button>
           </div>
         ) : status === 'ready' && !gifs.length ? (
           <p className="cn-gif-note">No GIFs found for “{searching}”.</p>
@@ -184,9 +179,9 @@ export function GifPicker({ open, onClose, onPick }) {
           </div>
         )}
         {available && hasMore && status !== 'loading' && gifs.length > 0 && (
-          <button className="cn-btn cn-btn-secondary cn-gif-more" type="button" onClick={() => load(query, page + 1)}>
+          <Button variant="outline" size="sm" className="cn-gif-more" onClick={() => load(query, page + 1)}>
             {status === 'error' ? 'Try loading more again' : 'Load more'}
-          </button>
+          </Button>
         )}
         <p className="cn-gif-powered">Powered by KLIPY</p>
       </div>
