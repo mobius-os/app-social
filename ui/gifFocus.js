@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 
-// One GIF plays at a time across Social: the one nearest the middle of its
-// list, once at least half of it shows. Every other GIF holds a still frame.
+// One GIF plays at a time across Social: the one somebody started, until it
+// leaves the screen, or else the KLIPY GIF nearest the middle of its list, once
+// at least half of it shows. Every other GIF holds a still frame.
 const gifs = new Map()
 let playing = null
+let started = null
 let frame = 0
 let observer = null
 
@@ -41,9 +43,13 @@ function shownShare(rect, view) {
 
 function choose() {
   frame = 0
-  let next = null
+  if (started && !shownShare(started.getBoundingClientRect(), viewOf(scrollerOf(started)))) {
+    gifs.get(started)?.(false)
+    started = null
+  }
+  let next = started
   let nearest = Infinity
-  for (const element of gifs.keys()) {
+  for (const element of started ? [] : gifs.keys()) {
     const view = viewOf(scrollerOf(element))
     const rect = element.getBoundingClientRect()
     if (shownShare(rect, view) < 0.5) continue
@@ -60,7 +66,7 @@ function schedule() {
   if (!frame) frame = requestAnimationFrame(choose)
 }
 
-function watch(element, onChange) {
+function watch(element, onChange, startNow = false) {
   if (!gifs.size) {
     // Capture sees every scrolling list; the observer also catches layout
     // shifts and panes that appear without a scroll.
@@ -69,12 +75,17 @@ function watch(element, onChange) {
     observer = new IntersectionObserver(schedule, { threshold: [0, 0.5, 1] })
   }
   gifs.set(element, onChange)
+  if (startNow) {
+    gifs.get(started)?.(false)
+    started = element
+  }
   observer.observe(element)
   schedule()
   return () => {
     gifs.delete(element)
     observer.unobserve(element)
     if (playing === element) playing = null
+    if (started === element) started = null
     if (gifs.size) { schedule(); return }
     document.removeEventListener('scroll', schedule, { capture: true })
     window.removeEventListener('resize', schedule)
@@ -92,4 +103,15 @@ export function useGifInFocus(elementRef, enabled = true) {
     return () => { stop(); setInFocus(false) }
   }, [enabled])
   return inFocus
+}
+
+// A GIF that waits for a tap. It stops when another one starts or once it has
+// scrolled out of view.
+export function useGifOnTap(elementRef) {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (!on) return undefined
+    return watch(elementRef.current, (inFocus) => { if (!inFocus) setOn(false) }, true)
+  }, [on])
+  return [on, setOn]
 }

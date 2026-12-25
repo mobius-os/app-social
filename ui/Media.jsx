@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, ImageSquare, Minus, Plus, X } from '@openai/apps-sdk-ui/components/Icon'
+import { ChevronLeft, ChevronRight, ImageSquare, Minus, PlayTriangle, Plus, X } from '@openai/apps-sdk-ui/components/Icon'
 import { getBoardMedia, getReplyMedia } from '../api.js'
 import { boardThumbnail } from '../boardMediaCache.js'
 import {
   clampLightboxScale, pinchLightboxScale, wheelLightboxScale, gallerySwipeDirection,
 } from './interactionRules.js'
 import { useModalFocus } from './modalFocus.js'
-import { useGifInFocus } from './gifFocus.js'
+import { useGifOnTap } from './gifFocus.js'
 import { IMAGE_MAX_BYTES, GIF_MAX_BYTES, IMAGE_MAX_SIDE, THUMBNAIL_MAX_BYTES } from '../media_limits.js'
 
 const MAX_BYTES = IMAGE_MAX_BYTES
@@ -172,26 +172,6 @@ async function gifPoster(blob) {
   }
 }
 
-// A GIF's original loads once it comes near the screen, so a feed never
-// downloads originals nobody scrolls to. People who prefer reduced motion keep
-// the still frame and open the animation themselves.
-function useGifMayLoad(gif, elementRef) {
-  const [mayLoad, setMayLoad] = useState(false)
-  useEffect(() => {
-    const element = elementRef.current
-    if (!gif || !element || typeof IntersectionObserver === 'undefined'
-      || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return
-      setMayLoad(true)
-      observer.disconnect()
-    }, { rootMargin: '160px' })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [gif])
-  return mayLoad
-}
-
 function ManagedImage({ attachment, storagePath, postId, replyId, index, className, alt, onOpen, onUnavailable, square }) {
   const directUrl = attachment?.preview_url || null
   const gif = attachment?.mime === 'image/gif'
@@ -201,14 +181,9 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
   const reported = useRef(false)
   const width = Number(attachment?.w) || 4
   const height = Number(attachment?.h) || 3
-  const ratio = width / height
   const elementRef = useRef(null)
-  const mayLoad = useGifMayLoad(gif, elementRef)
-  const [unplayable, setUnplayable] = useState(false)
-  // In focus counts while the original is still loading, so a neighbour
-  // doesn't play for a moment and then stop.
-  const inFocus = useGifInFocus(elementRef, gif && !unplayable)
-  const playing = inFocus && mayLoad && Boolean(url && fullUrl)
+  const [started, setStarted] = useGifOnTap(elementRef)
+  const playing = started && Boolean(url && fullUrl)
 
   useEffect(() => {
     let active = true
@@ -242,17 +217,13 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
           }
           return
         }
-        // Public posters come from the host; private originals are already
-        // local. Either way the still frame paints first.
+        // Public posters come from the host. Private originals stay local;
+        // show a still frame until somebody starts the animation.
         const poster = gif && (!postId || directUrl) ? await gifPoster(blob) : blob
         if (!active) return
         const objectUrl = URL.createObjectURL(poster)
         objectUrls.push(objectUrl)
-        if (poster !== blob) {
-          const originalUrl = URL.createObjectURL(blob)
-          objectUrls.push(originalUrl)
-          setFullUrl(originalUrl)
-        }
+        if (poster !== blob) setFullUrl(URL.createObjectURL(blob))
         setUrl(objectUrl)
       })
       .catch((error) => {
@@ -267,37 +238,40 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
     }
   }, [directUrl, postId, replyId, index, storagePath, gif])
 
-  // A hosted post only brought its still frame, so fetch the animation too. A
-  // failure keeps the still frame, which a click can still open.
+  // A hosted GIF brought only its still frame. Starting it downloads the
+  // original, which is kept so that playing it again costs nothing.
   useEffect(() => {
-    if (!mayLoad || !url || !postId || directUrl) return undefined
+    if (!started || !url || fullUrl) return undefined
     let active = true
-    let originalUrl
     const load = replyId
-      ? getReplyMedia(postId, replyId, { mime: attachment.mime, background: true })
-      : getBoardMedia(postId, index, { mime: attachment.mime, background: true })
+      ? getReplyMedia(postId, replyId, { mime: attachment.mime })
+      : getBoardMedia(postId, index, { mime: attachment.mime })
     load.then((blob) => {
-      if (!active || !blob?.size) return
-      originalUrl = URL.createObjectURL(blob)
-      setFullUrl(originalUrl)
-    }).catch(() => {})
-    return () => {
-      active = false
-      if (originalUrl) URL.revokeObjectURL(originalUrl)
-    }
-  }, [mayLoad, url, directUrl, postId, replyId, index])
+      if (active) setFullUrl(URL.createObjectURL(blob))
+    }).catch((error) => {
+      if (!active) return
+      setStarted(false)
+      onUnavailable?.(error)
+    })
+    return () => { active = false }
+  }, [started, url, fullUrl, postId, replyId, index])
+
+  useEffect(() => () => { if (fullUrl) URL.revokeObjectURL(fullUrl) }, [fullUrl])
 
   return (
     <button
       ref={elementRef}
       className={`cn-media ${className}${attachment?.mime === 'image/png' ? ' is-transparent' : ''}${gif ? ' is-gif' : ''}`}
       type="button"
-      style={square ? undefined : { aspectRatio: `${width} / ${height}`, '--media-ratio': ratio }}
+      style={square ? undefined : { aspectRatio: `${width} / ${height}`, '--media-ratio': width / height }}
       onClick={async () => {
         if (!url) return
-        const fillRatio = gif ? ratio : undefined
-        if (fullUrl || !postId || directUrl) {
-          onOpen(fullUrl || url, gif ? 'GIF attachment' : alt, undefined, undefined, fillRatio)
+        if (gif) {
+          setStarted(on => !on)
+          return
+        }
+        if (!postId || directUrl) {
+          onOpen(url, alt)
           return
         }
         try {
@@ -305,17 +279,13 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
             ? await getReplyMedia(postId, replyId, { mime: attachment?.mime })
             : await getBoardMedia(postId, index, { mime: attachment?.mime })
           const fullUrl = URL.createObjectURL(full)
-          onOpen(fullUrl, alt, () => URL.revokeObjectURL(fullUrl), undefined, fillRatio)
-        } catch (error) {
-          if (gif) {
-            onUnavailable?.(error)
-            return
-          }
+          onOpen(fullUrl, alt, () => URL.revokeObjectURL(fullUrl))
+        } catch {
           onOpen(url, alt)
         }
       }}
       disabled={!url}
-      aria-label={url ? gif ? `${playing ? 'Open' : 'Play'} GIF attachment` : `Open ${alt}` : failed ? `${alt} unavailable` : `Loading ${alt}`}
+      aria-label={url ? gif ? `${started ? 'Stop' : 'Play'} GIF attachment` : `Open ${alt}` : failed ? `${alt} unavailable` : `Loading ${alt}`}
     >
       {url && (
         <img
@@ -330,8 +300,24 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
           }}
         />
       )}
-      {playing && <img src={fullUrl} alt="" draggable="false" onError={() => setUnplayable(true)} />}
-      {url && gif && !playing && <span className="cn-media-gif" aria-hidden="true">GIF</span>}
+      {playing && (
+        <img
+          className="cn-media-playing"
+          src={fullUrl}
+          alt=""
+          draggable="false"
+          onError={() => {
+            setStarted(false)
+            onUnavailable?.(new Error('This GIF couldn’t be played.'))
+          }}
+        />
+      )}
+      {url && gif && !playing && (
+        <span className="cn-media-gif" aria-hidden="true">
+          {started ? <span className="cn-spinner" /> : <PlayTriangle />}
+          GIF
+        </span>
+      )}
       {!url && (
         <span className="cn-media-state" aria-hidden="true">
           {failed && <ImageSquare />}
@@ -378,11 +364,10 @@ export function BoardImage({ post, onOpen, onUnavailable }) {
           <ManagedImage
             key={i} attachment={attachment} postId={post.id} index={i}
             className="cn-gallery-item" alt={`post photo ${i + 1}`} square
-            onOpen={(url, alt, cleanup, _gallery, fillRatio) => onOpen(url, alt, cleanup, {
+            onOpen={(url, alt, cleanup) => onOpen(url, alt, cleanup, {
               index: i,
               items: gallery.map((item, index) => ({
                 alt: `post photo ${index + 1}`,
-                fillRatio: item.mime === 'image/gif' ? item.w / item.h : undefined,
                 load: async () => {
                   let blob
                   try {
@@ -395,7 +380,7 @@ export function BoardImage({ post, onOpen, onUnavailable }) {
                   return { url, cleanup: () => URL.revokeObjectURL(url) }
                 },
               })),
-            }, fillRatio)} onUnavailable={onUnavailable}
+            })} onUnavailable={onUnavailable}
           />
         ))}
       </div>
@@ -494,7 +479,7 @@ function LightboxViewer({ image, onClose }) {
         .then(result => {
           if (!active) { result.cleanup?.(); return }
           cleanup = result.cleanup
-          setLoaded({ ...result, alt: item.alt, fillRatio: item.fillRatio })
+          setLoaded({ ...result, alt: item.alt })
         })
         .catch(() => { if (active) setLoadError('This image couldn’t be loaded.') })
     }
@@ -627,9 +612,8 @@ function LightboxViewer({ image, onClose }) {
            onPointerUp={endImageMove} onPointerCancel={endImageMove} onLostPointerCapture={endImageMove}
            onDoubleClick={() => applyZoom(scale > 1 ? 1 : 2)}>
         {loaded && <img src={loaded.url} alt={loaded.alt || 'Expanded image'} draggable="false"
-             className={loaded.fillRatio ? 'is-filling' : undefined}
              onError={() => { setLoaded(null); setLoadError('This image couldn’t be displayed.') }}
-             style={{ '--media-ratio': loaded.fillRatio, transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})` }} />}
+             style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})` }} />}
         {!loaded && <div className="cn-lightbox-status" role="status">
           {loadError || 'Loading image…'}
           {loadError && <button type="button" onClick={() => setLoadAttempt(value => value + 1)}>Retry image</button>}

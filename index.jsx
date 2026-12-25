@@ -584,9 +584,8 @@ export default function App({ appId, token }) {
     loadConversations()
   }
 
-  // fillRatio (width / height) enlarges a small GIF to fill the viewer.
-  function openLightbox(url, alt, cleanup, gallery, fillRatio) {
-    setLightbox({ url, alt, cleanup, gallery, fillRatio })
+  function openLightbox(url, alt, cleanup, gallery) {
+    setLightbox({ url, alt, cleanup, gallery })
   }
 
   // ── onboarding: join with the shared Möbius identity ──────────────────────

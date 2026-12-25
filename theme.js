@@ -789,11 +789,19 @@ export const CSS = `
 }
 .cn-media-state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .cn-media-state svg { width: 24px; height: 24px; opacity: 0.55; }
+.cn-media.is-gif { cursor: pointer; }
+/* Over the picture itself, so it keeps its own colours in every theme. */
 .cn-media-gif {
-  position: absolute; bottom: 8px; left: 8px; padding: 3px 6px;
-  border-radius: 5px; background: var(--surface); color: var(--text);
-  font: 650 11px var(--font); pointer-events: none;
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 7px; padding: 11px 17px 11px 14px;
+  border: 2px solid rgba(255,255,255,0.9); border-radius: 999px;
+  background: rgba(0,0,0,0.62); color: #fff;
+  font: 750 15px/1 var(--font); letter-spacing: .03em; pointer-events: none;
 }
+.cn-media-gif svg { width: 23px; height: 23px; margin: -3px -3px -3px -4px; flex: 0 0 auto; }
+.cn-media-gif .cn-spinner { width: 17px; height: 17px; flex: 0 0 auto; border-color: rgba(255,255,255,0.3); border-top-color: #fff; }
+/* A gallery tile crops its still; the playing GIF shows whole. */
+.cn-gallery-item .cn-media-playing { object-fit: contain; background: var(--surface-2, var(--surface)); }
 .cn-message-image { max-height: 320px; border-radius: 15px; }
 .cn-board-image { max-height: 520px; margin-top: 12px; border-radius: 14px; }
 .cn-board-image img { object-fit: contain; }
@@ -1090,7 +1098,7 @@ export const CSS = `
   position: absolute; inset: 0; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
   padding: max(18px, env(safe-area-inset-top)) 14px max(76px, env(safe-area-inset-bottom));
-  touch-action: none; cursor: zoom-in; container-type: size;
+  touch-action: none; cursor: zoom-in;
 }
 .cn-lightbox-stage.is-zoomed { cursor: grab; }
 .cn-lightbox-stage.is-zoomed:active { cursor: grabbing; }
@@ -1099,7 +1107,6 @@ export const CSS = `
   border-radius: 10px; user-select: none; will-change: transform;
   animation: cn-lightbox-image-in 0.16s ease-out both;
 }
-.cn-lightbox-stage > img.is-filling { width: min(100cqw, calc(100cqh * var(--media-ratio))); height: auto; }
 .cn-lightbox-close {
   position: absolute; z-index: 2; top: max(12px, env(safe-area-inset-top)); right: 12px;
   width: 46px; height: 46px; border: 1px solid rgba(255,255,255,0.2); border-radius: 50%;
