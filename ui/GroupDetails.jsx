@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  AddMember, AvatarProfile, Camera, Chat, Search, ShieldPerson, X,
+  AddMember, AvatarProfile, Camera, Chat, ShieldPerson, X,
 } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, IconButton, Input, SearchField } from '@mobius/ui'
 import {
   addGroupMember, deleteGroup, searchPeople, getGroup, removeGroupMember, renameGroup, requestStatus,
   setGroupAdmin, setGroupIcon,
@@ -61,26 +62,9 @@ function managerSummary(group, role) {
   return 'The creator and admins manage this group.'
 }
 
-// From this window width the close button also shows its ESC hint.
-const SETTINGS_SPLIT_MIN_WIDTH = 640
-function useWideWindow(min) {
-  const query = `(min-width: ${min}px)`
-  const [wide, setWide] = useState(() => window.matchMedia?.(query).matches ?? true)
-  useEffect(() => {
-    const media = window.matchMedia?.(query)
-    if (!media) return undefined
-    const update = () => setWide(media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [query])
-  return wide
-}
-
 export default function GroupSettings({
   group, me, knownHandles, onClose, onUpdated, onDeleted, onOpenPerson, onMessage, showToast,
 }) {
-  const wide = useWideWindow(SETTINGS_SPLIT_MIN_WIDTH)
   const [section, setSection] = useState('overview')
   const [adding, setAdding] = useState(false)
   const [locked, setLocked] = useState(false) // a save or delete is in flight
@@ -126,10 +110,8 @@ export default function GroupSettings({
     <div ref={sheetRef} tabIndex={-1} className="cn-gs" role="dialog" aria-modal="true" aria-label="Group settings"
          onClick={event => event.stopPropagation()}>
       {head}{nav}{content}
-      <button type="button" className="cn-gs-close" onClick={close} disabled={locked} aria-label="Close group settings">
-        <span className="cn-gs-close-ring"><X aria-hidden="true" /></span>
-        {wide && <span className="cn-gs-close-key" aria-hidden="true">ESC</span>}
-      </button>
+      <IconButton className="cn-gs-close" label="Close group settings" icon={<X aria-hidden="true" />}
+                  onClick={close} disabled={locked} />
     </div>
     {adding && <AddPeople group={group} me={me} onClose={() => setAdding(false)} onUpdated={onUpdated} />}
   </div>
@@ -203,15 +185,15 @@ function OverviewSection({ group, me, canManage, onUpdated, showToast, onLock })
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif" hidden onChange={choose} />
         <p className="cn-gs-help">At least 128×128 looks best.</p>
         <div className="cn-gs-picture-actions">
-          <button type="button" className="cn-btn cn-btn-secondary cn-btn-small" disabled={busy || preparing} onClick={() => fileRef.current?.click()}>
+          <Button variant="outline" size="sm" disabled={busy || preparing} onClick={() => fileRef.current?.click()}>
             {preparing ? 'Preparing…' : 'Upload image'}
-          </button>
-          {hasPicture && <button type="button" className="cn-gs-link" disabled={busy} onClick={() => setPicture(null)}>Remove</button>}
+          </Button>
+          {hasPicture && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setPicture(null)}>Remove</Button>}
         </div>
       </div>
       <div className="cn-gs-fields">
         <label className="cn-gs-label" htmlFor="cn-gs-name">Group name</label>
-        <input id="cn-gs-name" className="cn-input" value={name} onChange={event => setName(event.target.value)} maxLength={80}
+        <Input id="cn-gs-name" value={name} onChange={event => setName(event.target.value)} maxLength={80}
                autoComplete="off" enterKeyHint="done" disabled={busy} required />
         <p className="cn-gs-help">Everyone in the group sees the name and picture.</p>
         <p className="cn-gs-help cn-gs-role-note">{managerSummary(group, groupRole(group, me?.host))}</p>
@@ -220,8 +202,8 @@ function OverviewSection({ group, me, canManage, onUpdated, showToast, onLock })
     {error && <div className="cn-directory-error" role="alert">{error}</div>}
     {dirty && <div className="cn-gs-unsaved" role="status">
       <span>Careful — you have unsaved changes!</span>
-      <button type="button" className="cn-gs-link" onClick={reset} disabled={busy}>Reset</button>
-      <button type="submit" className="cn-btn cn-btn-small cn-gs-save" disabled={busy || preparing || !name.trim()}>{busy ? 'Saving…' : 'Save changes'}</button>
+      <Button variant="ghost" size="sm" onClick={reset} disabled={busy}>Reset</Button>
+      <Button type="submit" size="sm" disabled={busy || preparing || !name.trim()}>{busy ? 'Saving…' : 'Save changes'}</Button>
     </div>}
   </form>
 }
@@ -255,15 +237,15 @@ function DeleteSection({ group, deleted, onLock, onDeleted, onFinished, onCancel
     <div className="cn-gs-danger-card">
       <p>{deleted ? 'New messages are blocked and the group will be removed from your Chats. Some deployments haven’t received the closure notice yet; older versions may not support it.' : 'This stops new messages for everyone and removes the group from your Chats. Copies already held by other members are not erased.'}</p>
       {!deleted && <><label className="cn-gs-label" htmlFor="cn-delete-name">Type “{group.name}” to confirm</label>
-        <input id="cn-delete-name" className="cn-input" value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" disabled={busy} /></>}
+        <Input id="cn-delete-name" value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" disabled={busy} /></>}
       {!!failedNotices.length && <div className="cn-directory-error" role="status"><strong>Not reached</strong><ul>{failedNotices.map(host => <li key={host}>{host}</li>)}</ul></div>}
       {error && <div className="cn-directory-error" role="alert">{error}</div>}
       <div className="cn-gs-danger-actions">
-        {!deleted && <button type="button" className="cn-btn cn-btn-secondary cn-btn-small" disabled={busy} onClick={onCancel}>Cancel</button>}
-        {deleted && <button type="button" className="cn-btn cn-btn-secondary cn-btn-small" disabled={busy} onClick={onFinished}>Done</button>}
-        <button type="submit" className={`cn-btn cn-btn-small ${deleted ? 'cn-btn-secondary' : 'cn-btn-danger'}`} disabled={busy || (!deleted && confirmation !== group.name)}>
+        {!deleted && <Button variant="outline" size="sm" disabled={busy} onClick={onCancel}>Cancel</Button>}
+        {deleted && <Button variant="outline" size="sm" disabled={busy} onClick={onFinished}>Done</Button>}
+        <Button type="submit" size="sm" variant={deleted ? 'outline' : undefined} color={deleted ? undefined : 'danger'} disabled={busy || (!deleted && confirmation !== group.name)}>
           {busy ? (deleted ? 'Notifying…' : 'Deleting…') : deleted ? 'Retry notification' : 'Delete group'}
-        </button>
+        </Button>
       </div>
     </div>
   </form>
@@ -325,14 +307,13 @@ export function AddPeople({ group, me, onClose, onUpdated }) {
     && `${person.handle || ''} ${person.host}`.toLowerCase().includes(address.trim().toLowerCase()))
   return <div className="cn-scrim" role="dialog" aria-modal="true" aria-label="Add people" onClick={close}>
     <div ref={sheetRef} tabIndex={-1} className="cn-sheet cn-group-create" onClick={event => event.stopPropagation()}>
-      <div className="cn-grabber" aria-hidden="true" />
       <div className="cn-group-create-body">
         <div className="cn-dialog-head"><h3 className="cn-sheet-title">Add people</h3></div>
         <form id="cn-add-member" onSubmit={invite}>
           <p className="cn-sheet-body">Choose someone or enter their Möbius address—even if they use a different community.</p>
           <label className="cn-field-label" htmlFor="cn-invite-address">Möbius address</label>
-          <input id="cn-invite-address" className="cn-input" value={address} onChange={event => setAddress(event.target.value)} placeholder="friend.example.com" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={busy} required />
-          {directoryError && <div className="cn-directory-error"><p>The directory couldn’t be loaded. You can still enter an address.</p><button className="cn-btn cn-btn-secondary" type="button" onClick={() => setAttempt(value => value + 1)}>Retry directory</button></div>}
+          <Input id="cn-invite-address" value={address} onChange={event => setAddress(event.target.value)} placeholder="friend.example.com" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={busy} required />
+          {directoryError && <div className="cn-directory-error"><p>The directory couldn’t be loaded. You can still enter an address.</p><Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Retry directory</Button></div>}
           <div className="cn-group-member-list">{matches.map(person => <button type="button" className="cn-row" key={person.host} disabled={busy} onClick={() => setAddress(person.host)}>
             <Avatar name={person.handle} host={accepted ? person.host : undefined} size="small" remote /><span className="cn-row-copy"><strong>{memberName(person)}</strong><span className="cn-meta">{person.host}</span></span>
             {members.some(member => member.host === person.host) && <span className="cn-meta">Member</span>}
@@ -344,8 +325,8 @@ export function AddPeople({ group, me, onClose, onUpdated }) {
       <div className="cn-group-create-footer">
         {error && <div className="cn-directory-error" role="alert">{error}</div>}
         <div className="cn-sheet-actions">
-          <button className="cn-btn cn-btn-secondary" disabled={busy} onClick={close}>Done</button>
-          <button className="cn-btn cn-btn-primary" form="cn-add-member" type="submit" disabled={busy || !address.trim()}>{busy ? 'Inviting…' : 'Send invitation'}</button>
+          <Button variant="outline" disabled={busy} onClick={close}>Done</Button>
+          <Button form="cn-add-member" type="submit" disabled={busy || !address.trim()}>{busy ? 'Inviting…' : 'Send invitation'}</Button>
         </div>
       </div>
     </div>
@@ -483,14 +464,11 @@ function MembersSection({
   const shown = needle ? members.filter(member => `${member.handle || ''} ${member.host}`.toLowerCase().includes(needle)) : members
   return <div className="cn-gm">
     <div className="cn-gm-toolbar">
-      <label className="cn-gm-search">
-        <Search aria-hidden="true" />
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search members"
-               aria-label="Search members" autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" />
-      </label>
-      {canManage && <button type="button" className="cn-btn cn-btn-primary cn-btn-small cn-gm-add" onClick={onAddPeople}>
+      <SearchField className="cn-gm-search" value={query} onChange={setQuery} placeholder="Search members" label="Search members"
+                   autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" />
+      {canManage && <Button size="sm" onClick={onAddPeople}>
         <AddMember aria-hidden="true" />Add people
-      </button>}
+      </Button>}
     </div>
     <h4 className="cn-gm-count">{needle ? `${shown.length} of ${members.length}` : `${members.length} ${members.length === 1 ? 'member' : 'members'}`}</h4>
     <ul className="cn-gm-list">
@@ -522,21 +500,19 @@ function MembersSection({
 function RemoveConfirm({ member, busy, onCancel, onConfirm }) {
   const sheetRef = useModalFocus(true, () => { if (!busy) onCancel() })
   return <div className="cn-scrim" role="dialog" aria-modal="true" aria-label={`Remove ${memberName(member)}`} onClick={() => { if (!busy) onCancel() }}>
-    <div ref={sheetRef} tabIndex={-1} className="cn-sheet cn-gc cn-gc-small" onClick={event => event.stopPropagation()}>
-      <div className="cn-grabber" aria-hidden="true" />
+    <div ref={sheetRef} tabIndex={-1} className="cn-sheet cn-confirm-sheet" onClick={event => event.stopPropagation()}>
       {member.unreached ? <>
-        <h3 className="cn-gc-title is-left">{memberName(member)} hasn’t been told yet</h3>
+        <h3 className="cn-sheet-title">{memberName(member)} hasn’t been told yet</h3>
         <p className="cn-sheet-body">They’re removed from the group, but their Social couldn’t be reached. Send the notice again so their copy shows it. This won’t add them back.</p>
       </> : <>
-        <h3 className="cn-gc-title is-left">Remove {memberName(member)}?</h3>
+        <h3 className="cn-sheet-title">Remove {memberName(member)}?</h3>
         <p className="cn-sheet-body">They keep the messages they already have but won’t get new ones. You can add them again later.</p>
       </>}
-      <div className="cn-gc-footer">
-        <span className="cn-gc-spacer" />
-        <button type="button" className="cn-btn cn-btn-secondary" disabled={busy} onClick={onCancel}>{member.unreached ? 'Close' : 'Cancel'}</button>
+      <div className="cn-sheet-actions">
+        <Button variant="outline" disabled={busy} onClick={onCancel}>{member.unreached ? 'Close' : 'Cancel'}</Button>
         {member.unreached
-          ? <button type="button" className="cn-btn cn-btn-primary" disabled={busy} onClick={onConfirm}>{busy ? 'Sending…' : 'Send again'}</button>
-          : <button type="button" className="cn-btn cn-btn-danger" disabled={busy} onClick={onConfirm}>{busy ? 'Removing…' : 'Remove'}</button>}
+          ? <Button disabled={busy} onClick={onConfirm}>{busy ? 'Sending…' : 'Send again'}</Button>
+          : <Button color="danger" disabled={busy} onClick={onConfirm}>{busy ? 'Removing…' : 'Remove'}</Button>}
       </div>
     </div>
   </div>

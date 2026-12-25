@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { EditPencil, Trash } from '@openai/apps-sdk-ui/components/Icon'
+import { Button } from '@mobius/ui'
 import { isTouchPrimary, shouldSubmitMessageKey } from './interactionRules.js'
 
 // Edit/Delete for the owner's own post or reply. Pointer devices reveal them on
@@ -61,12 +62,12 @@ export function InlineEditor({
       <span className="cn-inline-edit-hint">
         <kbd>Esc</kbd> to cancel · <kbd>Enter</kbd> to save
       </span>
-      <button type="button" className="cn-btn cn-btn-secondary cn-btn-small" onClick={onCancel} disabled={saving}>
+      <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>
         Cancel
-      </button>
-      <button type="button" className="cn-btn cn-btn-primary cn-btn-small" onClick={save} disabled={!canSave}>
+      </Button>
+      <Button size="sm" onClick={save} disabled={!canSave}>
         {saving ? 'Saving…' : 'Save'}
-      </button>
+      </Button>
     </div>
   </div>
 }

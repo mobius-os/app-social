@@ -36,7 +36,7 @@ test('closing a profile invalidates its request instead of allowing it to reopen
 })
 
 test('Social modal focus owns initial focus so it can restore the actual opener', () => {
-  for (const file of ['Board.jsx', 'People.jsx', 'Messages.jsx', 'Media.jsx']) {
+  for (const file of ['People.jsx', 'Messages.jsx', 'Media.jsx']) {
     const source = readFileSync(new URL(`../ui/${file}`, import.meta.url), 'utf8')
     assert.match(source, /useModalFocus/)
     assert.doesNotMatch(source, /autoFocus/)
@@ -262,10 +262,11 @@ test('publishing swaps one optimistic row into the confirmed feed without a seco
 
 test('confirmed deletion never restores focus to the disappearing trigger', () => {
   const board = readFileSync(new URL('../ui/Board.jsx', import.meta.url), 'utf8')
-  const focus = readFileSync(new URL('../ui/modalFocus.js', import.meta.url), 'utf8')
-  assert.match(board, /restoreDeleteFocus\.current = false/)
-  assert.match(board, /\(\) => restoreDeleteFocus\.current/)
-  assert.match(focus, /if \(restore && opener/)
+  const remove = board.slice(board.indexOf('async function doDelete()'), board.indexOf('await deletePost(post.id)'))
+  // The kit's dialog gives focus back only to a trigger that is still on the
+  // page, without scrolling, so the post must leave in the dialog's own commit.
+  assert.match(board, /<ConfirmDialog open=\{Boolean\(deleteTarget\)\} tone="danger"/)
+  assert.ok(remove.indexOf('setHiddenIds(') > 0 && remove.indexOf('setHiddenIds(') < remove.indexOf('setDeleteTarget(null)'))
 })
 
 test('navigation uses one component inside both desktop and mobile toolbars', () => {
@@ -278,12 +279,12 @@ test('navigation uses one component inside both desktop and mobile toolbars', ()
   assert.match(app, /<span className="cn-tab-label">Community<\/span>/)
   assert.match(app, /<span className="cn-tab-label">Chats<\/span>/)
   assert.match(app, /<span className="cn-tab-label">People<\/span>/)
-  assert.match(app, /<h1 className="cn-title">Social<\/h1>/)
+  assert.match(app, /<AppHeader className="cn-header" title="Social"/)
   assert.match(theme, /\.cn-nav-wide \{ display: none; \}/)
   assert.match(wide, /\.cn-nav-mobile \{ display: none; \}/)
   assert.match(wide, /\.cn-nav-wide \{[\s\S]*display: flex;[\s\S]*margin: 0 0 0 auto;/)
   assert.match(wide, /\.cn-nav-wide \.cn-nav-item \{[\s\S]*min-height: 44px;/)
-  const header = app.slice(app.indexOf('<header className="cn-header">'), app.indexOf('</header>'))
+  const header = app.slice(app.indexOf('<AppHeader className="cn-header"'), app.indexOf('</AppHeader>'))
   assert.match(header, /className="cn-nav-mobile"/)
   assert.match(theme, /\.cn-composer-footer\s*\{[^}]*position: absolute;[^}]*bottom:/s)
 })

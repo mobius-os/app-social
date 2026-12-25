@@ -95,40 +95,36 @@ test('a real 20 MiB GIF retains original bytes while larger files fail before de
 
 const media = await readFile(new URL('../ui/Media.jsx', import.meta.url), 'utf8')
 const effect = media.split('function ManagedImage')[1].split('useEffect(() => {')[1].split('  }, [directUrl')[0]
-const click = media.split('function ManagedImage')[1].split('onClick={async () => {')[1].split('      }}')[0]
-test('quiet GIF previews open intact originals and release URLs when media unmounts', { skip: !chrome }, async () => {
+test('GIF still frames paint first, keep private originals intact and download no hosted original', { skip: !chrome }, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'social-gif-display-'))
   try {
     const file = join(directory, 'fixture.html')
     await writeFile(file, `<pre id="result"></pre><script>${limits};const MAX_BYTES${source}
       (async()=>{try {
         const attachment={mime:'image/gif'},directUrl=null,gif=true,index=undefined,storagePath='private/original.gif';
-        let postId=null,replyId=null,url=null,fullUrl=null,alt='photo attachment',opened=null,cleanup;
+        let postId=null,replyId=null,url=null,fullUrl=null,cleanup;
         let resolveLoaded;const loaded=()=>new Promise(resolve=>{resolveLoaded=resolve});
         const setUrl=value=>{url=value;if(value)resolveLoaded?.()},setFullUrl=value=>{fullUrl=value},setFailed=()=>{},reported={current:false};
         const bytes=Uint8Array.from(atob('${animation}'),c=>c.charCodeAt(0)),original=new Blob([bytes],{type:'image/gif'});
         window.mobius={storage:{getBlob:()=>Promise.resolve(original)}};
-        const onUnavailable=error=>{throw error},onOpen=(value,label,release)=>{opened={value,label,release}};
+        const onUnavailable=error=>{throw error};
         let fullFetches=0;const getReplyMedia=()=>{fullFetches++;return Promise.resolve(original)},getBoardMedia=getReplyMedia;
         const boardThumbnail=()=>gifPoster(original);
         let ready=loaded();cleanup=(()=>{${effect}})();await ready;
         const privatePoster=await fetch(url).then(r=>r.blob()),privateFull=await fetch(fullUrl).then(r=>r.blob());
-        await (async()=>{${click}})();
-        const privateResult={poster:privatePoster.type,original:privateFull.type,bytes:await blobBase64(privateFull),opened:opened.value===fullUrl};
+        const privateResult={poster:privatePoster.type,original:privateFull.type,bytes:await blobBase64(privateFull)};
         const revoked=[];const originalRevoke=URL.revokeObjectURL;URL.revokeObjectURL=value=>{revoked.push(value);originalRevoke.call(URL,value)};
-        cleanup();const privateReleased=revoked.length;
+        cleanup();const privateReleased=revoked.length;fullUrl=null;
         postId='abcdef12';replyId='abcdef34';ready=loaded();cleanup=(()=>{${effect}})();await ready;
-        const beforeClick=fullFetches;await(async()=>{${click}})();const publicOriginal=await fetch(opened.value).then(r=>r.blob());
-        opened.release();cleanup();
-        document.querySelector('#result').textContent=JSON.stringify({privateResult,privateReleased,beforeClick,fullFetches,publicOriginal:publicOriginal.type,released:revoked.length});
+        cleanup();
+        document.querySelector('#result').textContent=JSON.stringify({privateResult,privateReleased,fullFetches,publicOriginal:fullUrl,released:revoked.length});
       }catch(e){document.querySelector('#result').textContent=JSON.stringify({error:e.stack})}})();</script>`)
     const result = await renderLayout(chrome, file)
     assert.equal(result.error, undefined)
-    assert.deepEqual(result.privateResult, {poster:'image/webp',original:'image/gif',bytes:animation,opened:true})
-    assert.equal(result.privateReleased, 2)
-    assert.equal(result.beforeClick, 0)
-    assert.equal(result.fullFetches, 1)
-    assert.equal(result.publicOriginal, 'image/gif')
-    assert.equal(result.released, 4)
+    assert.deepEqual(result.privateResult, {poster:'image/webp',original:'image/gif',bytes:animation})
+    assert.equal(result.privateReleased, 1)
+    assert.equal(result.fullFetches, 0)
+    assert.equal(result.publicOriginal, null)
+    assert.equal(result.released, 2)
   } finally { await rm(directory, {recursive:true,force:true}) }
 })

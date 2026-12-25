@@ -106,9 +106,13 @@ companion Community host release as well as this app update.
 
 Animated GIFs use those same attachment-and-caption controls. Preparation keeps
 original bytes, timing, looping and transparency instead of converting the first
-frame into a JPEG. Feed and conversation previews show a still poster with a GIF
-label; opening it plays the original, so scrolling never starts animation.
-Selected draft previews may animate after deliberate selection.
+frame into a JPEG. In posts, replies and conversations an attached GIF is a still
+poster with a GIF play button; a tap downloads the original and plays it in place,
+so scrolling never starts it. In a post it fills the post's width. Another tap,
+starting another GIF or scrolling it away stops it. GIFs from KLIPY play by
+themselves, one at a time: the one nearest the middle of its list, while the
+others hold their first frame. Selected draft previews may animate after
+deliberate selection.
 
 GIF originals allow up to 20 MiB, with at most
 1600 pixels on the longest side, 300 frames, and 32 million logical canvas pixels
