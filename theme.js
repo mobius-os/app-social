@@ -789,14 +789,24 @@ export const CSS = `
 }
 .cn-media-state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .cn-media-state svg { width: 24px; height: 24px; opacity: 0.55; }
+.cn-media.is-gif { cursor: pointer; }
+/* Over the picture itself, so it keeps its own colours in every theme. */
 .cn-media-gif {
-  position: absolute; bottom: 8px; left: 8px; padding: 3px 6px;
-  border-radius: 5px; background: var(--surface); color: var(--text);
-  font: 650 11px var(--font); pointer-events: none;
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 7px; padding: 11px 17px 11px 14px;
+  border: 2px solid rgba(255,255,255,0.9); border-radius: 999px;
+  background: rgba(0,0,0,0.62); color: #fff;
+  font: 750 15px/1 var(--font); letter-spacing: .03em; pointer-events: none;
 }
+.cn-media-gif svg { width: 23px; height: 23px; margin: -3px -3px -3px -4px; flex: 0 0 auto; }
+.cn-media-gif .cn-spinner { width: 17px; height: 17px; flex: 0 0 auto; border-color: rgba(255,255,255,0.3); border-top-color: #fff; }
+/* A gallery tile crops its still; the playing GIF shows whole. */
+.cn-gallery-item .cn-media-playing { object-fit: contain; }
 .cn-message-image { max-height: 320px; border-radius: 15px; }
 .cn-board-image { max-height: 520px; margin-top: 12px; border-radius: 14px; }
 .cn-board-image img { object-fit: contain; }
+/* A GIF fills the post's width; only one taller than the screen gets narrower. */
+.cn-board-image.is-gif { width: min(100%, calc(80vh * var(--media-ratio))); min-width: 112px; max-height: 80vh; }
 
 /* Multi-image board gallery */
 .cn-gallery {
@@ -1552,6 +1562,11 @@ export const CSS = `
 .cn-gif-powered { margin: 0; text-align: center; color: var(--muted); font-size: 12px; font-weight: 650; }
 .cn-gif-frame { position: relative; display: block; width: fit-content; max-width: min(100%, 280px); margin-top: 4px; }
 .cn-gif { display: block; max-width: 100%; max-height: 280px; min-width: 96px; min-height: 64px; border-radius: 14px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.cn-gif-still { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; visibility: hidden; }
+.cn-gif-frame.is-still .cn-gif { opacity: 0; }
+.cn-gif-frame.is-still .cn-gif-still { visibility: visible; }
+.cn-gif-play { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 14px; background: transparent; cursor: pointer; }
+.cn-gif-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cn-post-body .cn-gif-frame { max-width: min(100%, 360px); margin-top: 10px; }
 .cn-post-body .cn-gif { max-height: 360px; }
 .cn-gif-credit {

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, ImageSquare, Minus, Plus, X } from '@openai/apps-sdk-ui/components/Icon'
+import { ChevronLeft, ChevronRight, ImageSquare, Minus, PlayTriangle, Plus, X } from '@openai/apps-sdk-ui/components/Icon'
 import { getBoardMedia, getReplyMedia } from '../api.js'
 import { boardThumbnail } from '../boardMediaCache.js'
 import {
   clampLightboxScale, pinchLightboxScale, wheelLightboxScale, gallerySwipeDirection,
 } from './interactionRules.js'
 import { useModalFocus } from './modalFocus.js'
+import { useGifOnTap } from './gifFocus.js'
 import { IMAGE_MAX_BYTES, GIF_MAX_BYTES, IMAGE_MAX_SIDE, THUMBNAIL_MAX_BYTES } from '../media_limits.js'
 
 const MAX_BYTES = IMAGE_MAX_BYTES
@@ -180,12 +181,18 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
   const reported = useRef(false)
   const width = Number(attachment?.w) || 4
   const height = Number(attachment?.h) || 3
+  const elementRef = useRef(null)
+  const [started, setStarted] = useGifOnTap(elementRef)
+  const playing = started && Boolean(url && fullUrl)
+  const [covered, setCovered] = useState(false)
+  const download = useRef(null)
 
   useEffect(() => {
     let active = true
     const objectUrls = []
     setFailed(false)
     reported.current = false
+    download.current = null
     setFullUrl(null)
     if (directUrl && !gif) {
       setUrl(directUrl)
@@ -214,16 +221,12 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
           return
         }
         // Public posters come from the host. Private originals stay local;
-        // show a still frame until the owner explicitly opens the animation.
+        // show a still frame until somebody starts the animation.
         const poster = gif && (!postId || directUrl) ? await gifPoster(blob) : blob
         if (!active) return
         const objectUrl = URL.createObjectURL(poster)
         objectUrls.push(objectUrl)
-        if (poster !== blob) {
-          const originalUrl = URL.createObjectURL(blob)
-          objectUrls.push(originalUrl)
-          setFullUrl(originalUrl)
-        }
+        if (poster !== blob) setFullUrl(URL.createObjectURL(blob))
         setUrl(objectUrl)
       })
       .catch((error) => {
@@ -238,15 +241,42 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
     }
   }, [directUrl, postId, replyId, index, storagePath, gif])
 
+  // A hosted GIF brought only its still frame. Starting it downloads the
+  // original once: stopping keeps the download, so playing again reuses it.
+  useEffect(() => {
+    if (!started || !url || fullUrl) return undefined
+    let active = true
+    const load = download.current ||= replyId
+      ? getReplyMedia(postId, replyId, { mime: attachment.mime })
+      : getBoardMedia(postId, index, { mime: attachment.mime })
+    load.then((blob) => {
+      if (active) setFullUrl(URL.createObjectURL(blob))
+    }).catch((error) => {
+      if (download.current === load) download.current = null
+      if (!active) return
+      setStarted(false)
+      onUnavailable?.(error)
+    })
+    return () => { active = false }
+  }, [started, url, fullUrl, postId, replyId, index])
+
+  useEffect(() => () => { if (fullUrl) URL.revokeObjectURL(fullUrl) }, [fullUrl])
+  useEffect(() => { if (!playing) setCovered(false) }, [playing])
+
   return (
     <button
-      className={`cn-media ${className}${attachment?.mime === 'image/png' ? ' is-transparent' : ''}`}
+      ref={elementRef}
+      className={`cn-media ${className}${attachment?.mime === 'image/png' ? ' is-transparent' : ''}${gif ? ' is-gif' : ''}`}
       type="button"
-      style={square ? undefined : { aspectRatio: `${width} / ${height}` }}
+      style={square ? undefined : { aspectRatio: `${width} / ${height}`, '--media-ratio': width / height }}
       onClick={async () => {
         if (!url) return
+        if (gif) {
+          setStarted(on => !on)
+          return
+        }
         if (!postId || directUrl) {
-          onOpen(fullUrl || url, gif ? 'GIF attachment' : alt)
+          onOpen(url, alt)
           return
         }
         try {
@@ -255,22 +285,20 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
             : await getBoardMedia(postId, index, { mime: attachment?.mime })
           const fullUrl = URL.createObjectURL(full)
           onOpen(fullUrl, alt, () => URL.revokeObjectURL(fullUrl))
-        } catch (error) {
-          if (gif) {
-            onUnavailable?.(error)
-            return
-          }
+        } catch {
           onOpen(url, alt)
         }
       }}
       disabled={!url}
-      aria-label={url ? gif ? 'Play GIF attachment' : `Open ${alt}` : failed ? `${alt} unavailable` : `Loading ${alt}`}
+      aria-label={url ? gif ? `${started ? 'Stop' : 'Play'} GIF attachment` : `Open ${alt}` : failed ? `${alt} unavailable` : `Loading ${alt}`}
     >
       {url && (
         <img
           src={url}
           alt={alt}
           draggable="false"
+          // A see-through GIF would show its still frame behind the animation.
+          style={playing && covered ? { opacity: 0 } : undefined}
           onError={() => {
             setUrl(null)
             setFailed(true)
@@ -279,13 +307,36 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
           }}
         />
       )}
-      {url && gif && <span className="cn-media-gif" aria-hidden="true">GIF</span>}
+      {playing && (
+        <img
+          className="cn-media-playing"
+          src={fullUrl}
+          alt=""
+          draggable="false"
+          onLoad={() => setCovered(true)}
+          onError={() => {
+            setStarted(false)
+            onUnavailable?.(new Error('This GIF couldn’t be played.'))
+          }}
+        />
+      )}
+      {url && gif && !playing && <GifMark loading={started} />}
       {!url && (
         <span className="cn-media-state" aria-hidden="true">
           {failed && <ImageSquare />}
         </span>
       )}
     </button>
+  )
+}
+
+// Marks a GIF that is waiting for a tap.
+export function GifMark({ loading = false }) {
+  return (
+    <span className="cn-media-gif" aria-hidden="true">
+      {loading ? <span className="cn-spinner" /> : <PlayTriangle />}
+      GIF
+    </span>
   )
 }
 
