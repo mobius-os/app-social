@@ -249,6 +249,8 @@ export const CSS = `
   .cn-own-action, .cn-own-actions.is-compact .cn-own-action { width: 44px; height: 44px; }
   .cn-own-actions.is-compact .cn-own-action { margin: -12px 0; }
   .cn-post.is-mine .cn-post-head, .cn-post.is-moderated .cn-post-head { padding-right: 92px; }
+  /* The date has its own space here, so a backing would only hide the text below. */
+  .cn-post-head > .cn-own-actions { top: 4px; background: none; }
 }
 @media (hover: hover) and (pointer: fine) {
   .cn-post-head > .cn-own-actions { top: 4px; }
