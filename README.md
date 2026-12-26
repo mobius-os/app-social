@@ -110,9 +110,9 @@ frame into a JPEG. In posts, replies and conversations an attached GIF is a stil
 poster with a GIF play button; a tap downloads the original and plays it in place,
 so scrolling never starts it. In a post it fills the post's width. Another tap,
 starting another GIF or scrolling it away stops it. GIFs from KLIPY play by
-themselves, one at a time: the one nearest the middle of its list, while the
-others hold their first frame. Selected draft previews may animate after
-deliberate selection.
+themselves, one at a time: the one nearest the middle of its list. The others
+hold their first frame with the same play button, which starts them. Selected
+draft previews may animate after deliberate selection.
 
 GIF originals allow up to 20 MiB, with at most
 1600 pixels on the longest side, 300 frames, and 32 million logical canvas pixels

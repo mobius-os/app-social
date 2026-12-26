@@ -64,6 +64,7 @@ root.render(<><div id="one"><BoardImage post={post('one')} {...props}/></div>
   <div style={{height:900}}/></>)
 const at=id=>document.querySelector('#'+id+' .cn-media')
 const plays=id=>!!at(id).querySelector('.cn-media-playing')
+const poster=id=>getComputedStyle(at(id).querySelector('img')).opacity
 const mark=id=>at(id).querySelector('.cn-media-gif')?.textContent||''
 const klipy=()=>!document.querySelector('#searched .is-still')
 const settle=()=>new Promise(r=>setTimeout(r,200))
@@ -76,38 +77,50 @@ const settle=()=>new Promise(r=>setTimeout(r,200))
   at('one').click();await wait(()=>at('one').querySelector('.cn-spinner'))
   const loading={mark:mark('one'),label:at('one').ariaLabel}
   await wait(()=>plays('one'));await settle()
-  const playing={mark:mark('one'),label:at('one').ariaLabel,klipy:klipy(),fetched:originals.join()}
+  const playing={poster:poster('one'),mark:mark('one'),label:at('one').ariaLabel,klipy:klipy(),fetched:originals.join()}
   at('two').click();await wait(()=>plays('two'));await settle()
   const second={one:plays('one'),two:plays('two'),mark:mark('one')}
   at('one').click();await wait(()=>plays('one'));await settle()
   const again={two:plays('two'),fetched:originals.join()}
   at('one').click();await wait(()=>!plays('one'));await settle()
-  const stopped={klipy:klipy(),mark:mark('one')}
+  const stopped={klipy:klipy(),mark:mark('one'),poster:poster('one')}
   at('one').click();await wait(()=>plays('one'));await settle()
   at('private').scrollIntoView({block:'center'});await wait(()=>!plays('one'))
   at('private').click();await wait(()=>plays('private'))
   scrollTo(0,0);await wait(()=>!plays('private'));await settle()
   const returned=plays('one')
-  root.render(<div id="bad"><BoardImage post={post('bad')} {...props}/></div>)
+  root.render(<><div id="busy"><BoardImage post={post('busy')} {...props}/></div><div id="narrow"><BoardImage post={post('narrow',100,1600)} {...props}/></div></>)
+  await wait(()=>at('busy')&&!at('busy').disabled&&!at('narrow').disabled)
+  originals.length=0
+  for(let i=0;i<5;i++){at('busy').click();await new Promise(r=>setTimeout(r,8))}
+  await wait(()=>plays('busy'))
+  const impatient=originals.join()
+  const tile=at('narrow').getBoundingClientRect(),button=at('narrow').querySelector('.cn-media-gif').getBoundingClientRect()
+  const narrow={fits:button.left>=tile.left&&button.right<=tile.right,tall:Math.round(tile.height)===Math.round(innerHeight*.8)}
+  root.render(<div id="bad" key="bad"><BoardImage post={post('bad')} {...props}/></div>)
   await wait(()=>at('bad')&&!at('bad').disabled)
   broken=true;at('bad').click();await wait(()=>errors.length)
   await wait(()=>at('bad').ariaLabel==='Play GIF attachment')
   const failed={plays:plays('bad'),mark:mark('bad'),errors:errors.length}
   root.render(null);await settle()
-  done({before,loading,playing,second,again,stopped,returned,failed,opened:opened.length,leftover:made.size})
+  done({before,loading,playing,second,again,stopped,returned,impatient,narrow,failed,opened:opened.length,leftover:made.size})
 }catch(error){done({error:error.stack})}})()
 `)
   assert.equal(result.error, undefined)
   assert.deepEqual(result, {
     before: { plays: false, fetched: 0, mark: 'GIF', label: 'Play GIF attachment', klipy: true, fills: true },
     loading: { mark: 'GIF', label: 'Stop GIF attachment' },
-    // The searched GIF gives way to the one somebody started.
-    playing: { mark: '', label: 'Stop GIF attachment', klipy: false, fetched: 'one' },
+    // The searched GIF gives way to the one somebody started, and the still
+    // frame hides, or it would show through a see-through GIF.
+    playing: { poster: '0', mark: '', label: 'Stop GIF attachment', klipy: false, fetched: 'one' },
     second: { one: false, two: true, mark: 'GIF' },
     // Playing it again reuses the first download.
     again: { two: false, fetched: 'one,two' },
-    stopped: { klipy: true, mark: 'GIF' },
+    stopped: { klipy: true, mark: 'GIF', poster: '1' },
     returned: false,
+    // Tapping on and off while it downloads never starts a second download.
+    impatient: 'busy',
+    narrow: { fits: true, tall: true },
     failed: { plays: false, mark: 'GIF', errors: 1 },
     opened: 0,
     leftover: 0,
@@ -144,4 +157,32 @@ test('only the searched GIF nearest the middle of the screen plays', { skip }, a
   assert.equal(result.error, undefined)
   // At the very top the first GIF plays, although the second is nearer the middle.
   assert.deepEqual(result, { start: 'one', three: 'three', covers: ['hidden', 'visible'], back: 'one', none: '', newest: 'four' })
+})
+
+test('every searched GIF in a short list can play: by scrolling a little, or by a tap when nothing scrolls', { skip }, async () => {
+  const result = await renderFixture(`
+    import { createRoot } from 'react-dom/client'
+    import { KlipyGif } from ${JSON.stringify(fileURLToPath(new URL('../ui/Gifs.jsx', import.meta.url)))}
+    ${BLOBS}
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=140
+    canvas.getContext('2d').fillRect(0,0,140,140)
+    const searched=canvas.toDataURL(),ids=['one','two','three','four']
+    const root=createRoot(document.querySelector('#app'))
+    const show=height=>root.render(<div id="list" style={{height,overflow:'auto'}}>{ids.map(id=><div key={id} id={id} style={{height:200}}><KlipyGif url={searched}/></div>)}</div>)
+    const list=()=>document.querySelector('#list'),frame=id=>document.querySelector('#'+id+' .cn-gif-frame'),button=id=>document.querySelector('#'+id+' .cn-gif-play')
+    const plays=()=>ids.filter(id=>!frame(id).classList.contains('is-still')).join()
+    const settle=()=>new Promise(r=>setTimeout(r,60))
+    ;(async()=>{try{
+      show(700)
+      await wait(()=>document.querySelectorAll('.cn-gif').length===4&&[...document.querySelectorAll('.cn-gif')].every(img=>{img.loading='eager';return img.naturalWidth})&&document.querySelectorAll('.cn-gif-play').length===3)
+      const scrolled=[]
+      for(let top=0;top<=100;top+=5){list().scrollTop=top;await settle();if(scrolled.at(-1)!==plays())scrolled.push(plays())}
+      show(860);await settle();await settle()
+      const scrolls=list().scrollHeight>list().clientHeight,tapped=[]
+      for(const id of ids){button(id)?.click();await wait(()=>plays()===id);tapped.push(plays()+(button(id)?'+button':''))}
+      done({scrolled,scrolls,tapped,label:button('one').ariaLabel})
+    }catch(error){done({error:error.stack})}})()
+  `)
+  assert.equal(result.error, undefined)
+  assert.deepEqual(result, { scrolled: ['one', 'two', 'three', 'four'], scrolls: false, tapped: ['one', 'two', 'three', 'four'], label: 'Play GIF' })
 })

@@ -5,7 +5,8 @@ import { fetchGifs, resolveGifKey, splitGifMessage, stagedGif } from '../gifs.js
 import { getGifKey } from '../api.js'
 import { keepMessageFocus } from './MessageInput.jsx'
 import { useModalFocus } from './modalFocus.js'
-import { useGifInFocus } from './gifFocus.js'
+import { startGif, useGifInFocus } from './gifFocus.js'
+import { GifMark } from './Media.jsx'
 
 // The composer's GIF button: a labelled text mark, since "GIF" is the domain
 // object itself rather than interface chrome.
@@ -41,6 +42,7 @@ export function KlipyGif({ url }) {
   const frameRef = useRef(null)
   const stillRef = useRef(null)
   const inFocus = useGifInFocus(frameRef, !failed)
+  const waiting = loaded && !inFocus
 
   // Canvas draws an animation's first frame, which covers it while it waits.
   function showStill(event) {
@@ -56,10 +58,12 @@ export function KlipyGif({ url }) {
               onClick={(event) => event.stopPropagation()}>{url}</a>
   }
   return (
-    <span ref={frameRef} className={`cn-gif-frame${loaded && !inFocus ? ' is-still' : ''}`}>
+    <span ref={frameRef} className={`cn-gif-frame${waiting ? ' is-still' : ''}`}>
       <img className="cn-gif" src={url} alt="GIF" loading="lazy" decoding="async"
            referrerPolicy="no-referrer" onLoad={showStill} onError={() => setFailed(true)} />
       <canvas ref={stillRef} className="cn-gif-still" aria-hidden="true" />
+      {waiting && <button className="cn-gif-play" type="button" aria-label="Play GIF"
+                          onClick={() => startGif(frameRef.current)}><GifMark /></button>}
       <span className="cn-gif-credit" aria-hidden="true">KLIPY</span>
     </span>
   )

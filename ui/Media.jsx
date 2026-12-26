@@ -184,12 +184,15 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
   const elementRef = useRef(null)
   const [started, setStarted] = useGifOnTap(elementRef)
   const playing = started && Boolean(url && fullUrl)
+  const [covered, setCovered] = useState(false)
+  const download = useRef(null)
 
   useEffect(() => {
     let active = true
     const objectUrls = []
     setFailed(false)
     reported.current = false
+    download.current = null
     setFullUrl(null)
     if (directUrl && !gif) {
       setUrl(directUrl)
@@ -239,16 +242,17 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
   }, [directUrl, postId, replyId, index, storagePath, gif])
 
   // A hosted GIF brought only its still frame. Starting it downloads the
-  // original, which is kept so that playing it again costs nothing.
+  // original once: stopping keeps the download, so playing again reuses it.
   useEffect(() => {
     if (!started || !url || fullUrl) return undefined
     let active = true
-    const load = replyId
+    const load = download.current ||= replyId
       ? getReplyMedia(postId, replyId, { mime: attachment.mime })
       : getBoardMedia(postId, index, { mime: attachment.mime })
     load.then((blob) => {
       if (active) setFullUrl(URL.createObjectURL(blob))
     }).catch((error) => {
+      if (download.current === load) download.current = null
       if (!active) return
       setStarted(false)
       onUnavailable?.(error)
@@ -257,6 +261,7 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
   }, [started, url, fullUrl, postId, replyId, index])
 
   useEffect(() => () => { if (fullUrl) URL.revokeObjectURL(fullUrl) }, [fullUrl])
+  useEffect(() => { if (!playing) setCovered(false) }, [playing])
 
   return (
     <button
@@ -292,6 +297,8 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
           src={url}
           alt={alt}
           draggable="false"
+          // A see-through GIF would show its still frame behind the animation.
+          style={playing && covered ? { opacity: 0 } : undefined}
           onError={() => {
             setUrl(null)
             setFailed(true)
@@ -306,24 +313,30 @@ function ManagedImage({ attachment, storagePath, postId, replyId, index, classNa
           src={fullUrl}
           alt=""
           draggable="false"
+          onLoad={() => setCovered(true)}
           onError={() => {
             setStarted(false)
             onUnavailable?.(new Error('This GIF couldn’t be played.'))
           }}
         />
       )}
-      {url && gif && !playing && (
-        <span className="cn-media-gif" aria-hidden="true">
-          {started ? <span className="cn-spinner" /> : <PlayTriangle />}
-          GIF
-        </span>
-      )}
+      {url && gif && !playing && <GifMark loading={started} />}
       {!url && (
         <span className="cn-media-state" aria-hidden="true">
           {failed && <ImageSquare />}
         </span>
       )}
     </button>
+  )
+}
+
+// Marks a GIF that is waiting for a tap.
+export function GifMark({ loading = false }) {
+  return (
+    <span className="cn-media-gif" aria-hidden="true">
+      {loading ? <span className="cn-spinner" /> : <PlayTriangle />}
+      GIF
+    </span>
   )
 }
 
