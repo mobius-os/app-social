@@ -3166,33 +3166,49 @@ async def search_people(
   return await _people_payload(q, db, principal)
 
 
+async def _bootstrap_directory(me, db, principal):
+  """Warm People with the same signed read that verifies membership."""
+  if not me.get("joined"):
+    return "not_joined", None
+  host = str(me.get("host") or "").strip().lower()
+
+  def includes_self(users):
+    return any(str(user.get("host") or "").strip().lower() == host for user in users)
+
+  try:
+    page = await _people_payload("", db, principal)
+    users = page.get("users")
+    if not isinstance(users, list) or not all(isinstance(user, dict) for user in users):
+      return "unavailable", None
+    if includes_self(users):
+      return "registered", None if page.get("viewer_banned") else users
+    # The first page is capped. Absence from it cannot revoke membership.
+    own = await _people_payload(host, db, principal)
+    matches = own.get("users")
+    if not isinstance(matches, list) or not all(isinstance(user, dict) for user in matches):
+      return "unavailable", None
+    if includes_self(matches):
+      return "registered", None if page.get("viewer_banned") or own.get("viewer_banned") else users
+    return "missing", None
+  except HTTPException as exc:
+    return ("missing" if exc.status_code == 403 else "unavailable"), None
+
+
 @router.get("/bootstrap")
 async def bootstrap_social(
   db: object = Depends(get_db),
   principal: Principal = Depends(get_principal),
 ):
-  """Return first-paint board and identity state in one service invocation."""
-  me, feed = await asyncio.gather(
-    _cached_me_payload(db, principal),
+  """Read the independent board and membership paths concurrently."""
+  me = await _cached_me_payload(db, principal)
+  feed, (registration, users) = await asyncio.gather(
     _feed_payload(30, None, db, principal),
+    _bootstrap_directory(me, db, principal),
   )
-  if not me.get("joined"):
-    registration = "not_joined"
-  else:
-    try:
-      people = await _people_payload(me.get("host") or "", db, principal)
-      registration = (
-        "registered"
-        if any(
-          str(user.get("host") or "").strip().lower()
-          == str(me.get("host") or "").strip().lower()
-          for user in people.get("users", [])
-        )
-        else "missing"
-      )
-    except HTTPException as exc:
-      registration = "missing" if exc.status_code == 403 else "unavailable"
-  return {"me": {**me, "registration": registration}, "feed": feed}
+  result = {"me": {**me, "registration": registration}, "feed": feed}
+  if users is not None and me.get("host") not in (feed.get("capabilities") or {}).get("banned", []):
+    result["people"] = users
+  return result
 
 
 @router.get("/peer/{host}")

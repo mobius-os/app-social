@@ -203,7 +203,7 @@ export default function GroupThread({
   )
 
   return (
-    <div className={`cn-thread cn-screen${details ? ' has-dialog' : ''}`}>
+    <div className="cn-thread">
       <div className="cn-thread-back-row">
         <button type="button" className="cn-back-link" onClick={onBack} aria-label="Back to Chats">
           <ChevronLeft aria-hidden="true" /><span>Chats</span>

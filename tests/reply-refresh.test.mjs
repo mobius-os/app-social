@@ -360,3 +360,14 @@ test('an ordinary background poll shares a read already in flight', async () => 
   await Promise.all([first, poll])
   assert.deepEqual(view.ids, ['kept'])
 })
+
+test('a tap shares an active prefetch but a later write still forces a fresh read', async () => {
+  const view = thread()
+  const cached = view.context.cachedReplies
+  const warm = cached('p', { background: true })
+  assert.equal(cached('p'), warm)
+  const fresh = cached('p', { afterChange: true })
+  assert.notEqual(fresh, warm)
+  await Promise.all([warm, fresh])
+  assert.equal(view.reads, 2)
+})

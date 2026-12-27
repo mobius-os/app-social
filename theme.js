@@ -34,12 +34,6 @@ export const CSS = `
 .cn-scroll { order: 1; padding: 0 16px 24px; }
 .cn-scroll.is-board { padding-bottom: 0; }
 .cn-content { width: 100%; max-width: 696px; margin: 0 auto; }
-.cn-screen { animation: cn-screen-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.cn-screen.has-dialog { animation: none; transform: none; }
-@keyframes cn-screen-in {
-  from { opacity: 0.4; transform: translateY(5px); }
-  to { opacity: 1; transform: none; }
-}
 
 /* ── Top bar: aligned with the reading column ─────────────────────────────── */
 .cn-header {
@@ -573,6 +567,7 @@ export const CSS = `
   border: 0; outline: 0; background: transparent; min-width: 0; flex: 1;
   font-size: 16px; color: var(--text); font-family: var(--font); min-height: 46px;
 }
+.cn-search input::-webkit-search-cancel-button { display: none; }
 .cn-search input::placeholder { color: var(--muted); }
 
 /* ── Thread ─────────────────────────────────────────────────────────────── */
@@ -659,11 +654,6 @@ export const CSS = `
   border-radius: 20px; background: var(--surface); color: var(--text); align-self: flex-start;
   border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
   white-space: pre-wrap;
-  animation: cn-bubble-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-@keyframes cn-bubble-in {
-  from { opacity: 0; transform: translateY(6px) scale(0.98); }
-  to { opacity: 1; transform: none; }
 }
 /* Every bubble shares one dark, outlined, fully rounded look; only the side differs. */
 .cn-bubble.is-mine { align-self: flex-end; }
@@ -1060,10 +1050,10 @@ export const CSS = `
 .cn-sheet {
   border-radius: 24px 24px 0 0;
   padding-bottom: max(24px, env(safe-area-inset-bottom));
-  animation: cn-sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: cn-sheet-up 0.14s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 @keyframes cn-sheet-up {
-  from { transform: translateY(46px); opacity: 0.5; }
+  from { transform: translateY(12px); opacity: 0.85; }
   to { transform: none; opacity: 1; }
 }
 .cn-grabber {
@@ -1144,7 +1134,6 @@ export const CSS = `
 /* Board conversations */
 .cn-reply-row {
   display: flex; align-items: flex-start; gap: 11px; padding: 13px 2px;
-  animation: cn-reply-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .cn-reply-row + .cn-reply-row { border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent); }
 .cn-reply-row.is-pending { opacity: 0.68; }
@@ -1158,10 +1147,6 @@ export const CSS = `
 }
 .cn-reply-composer {
   flex: 0 0 auto; display: flex; padding-top: 12px;
-}
-@keyframes cn-reply-in {
-  from { opacity: 0.35; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
 }
 
 /* mobius-ui:Button v1 — keep in sync; library candidate. Diverge below the marker only. */
@@ -1349,7 +1334,14 @@ export const CSS = `
 .cn-group-members-head > span { color: var(--muted); font-size: 13px; }
 .cn-group-member-list { margin-top: 10px; }
 .cn-new-chat-search { margin: 0 4px 8px; flex-shrink: 0; }
-.cn-new-chat-search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+/* Filtered results change only the scrolling area,
+   not the position of the search field and the action under the thumb. */
+.cn-new-chat { height: min(85dvh, 720px); }
+.cn-new-chat .cn-group-create-body { flex: 1; }
+@media (max-height: 480px) {
+  .cn-new-chat { overflow-y: auto; }
+  .cn-new-chat .cn-group-create-body { flex: none; overflow: visible; }
+}
 .cn-new-chat-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 .cn-new-chat-toggle {
   display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 8px;

@@ -7,7 +7,13 @@ Federated social for Möbius people. Three surfaces:
   instances. Each side keeps its own copy; changing directory never moves them.
 - **People** — one global members-only directory, hosted at `www.mobius.you`.
   Joining shares the owner's handle and profile picture and enables directory
-  search, posting, and private conversations.
+  search, posting, and private conversations. People, New conversation
+  and Add people show one row per person. Entries that share a handle become
+  one row only when the account registry links them to the same account, using
+  the address with an existing chat or group membership, then recent Board
+  activity. Any other entry with that handle keeps its own row and shows its
+  address, because any installation can claim any handle.
+  Messages, roles and bans remain separate by address.
 
 The Board stays readable while the owner is signed out or has not joined.
 People and Messages show Join instead of their contents. The Board composer

@@ -32,7 +32,7 @@ test('only the owner sees role controls, and handing over asks first', () => {
 test('People shows each member’s role, sorted owner first; there is no separate settings popup', () => {
   const people = read('ui/People.jsx')
   const app = read('index.jsx')
-  assert.match(people, /sortByRole\(results \|\| \[\], communityRoles\)\.map/)
+  assert.match(people, /peopleRows\(sortByRole\(results, communityRoles\)/)
   assert.match(people, /<RoleLabel role=\{roleOf\(user\.host\)\} \/>/)
   assert.doesNotMatch(app, /CommunitySettings|cn-nav-cog|onCommunitySettings/)
   assert.doesNotMatch(read('mobius.json'), /CommunitySettings/)
