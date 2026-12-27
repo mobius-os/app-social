@@ -62,6 +62,7 @@ test('neutral roles fall back to base colours on a shell without them, including
 test('a shell that ships the neutral roles decides them everywhere', { skip: !chrome && 'CHROME_BIN is not configured' }, async () => {
   const result = await roles(`${BASE};${ROLES}`)
   assert.equal(result.sendFill, 'rgb(99, 65, 216)', 'the shell\'s --accent-fill decides Send')
+  assert.equal(result.sendInk, 'rgb(0, 0, 0)', 'the theme\'s --accent-fg arrow')
   assert.equal(result.sheetFocusEdge, 'rgb(0, 255, 0)', JSON.stringify(result))
   assert.equal(result.menuWash, 'rgb(255, 0, 0)', JSON.stringify(result))
 })

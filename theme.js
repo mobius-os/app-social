@@ -1520,8 +1520,13 @@ export const CSS = `
   .cn-composer-attach:hover:not(:disabled) { background-color: color-mix(in srgb, var(--surface-2), var(--text) 4%); }
 }
 .cn-composer-attach:disabled { opacity: .45; cursor: default; }
-.cn-composer-attach:focus-visible,
-.cn-composer-send:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cn-composer-attach:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The ring follows the drawn disc, not the wider invisible target. */
+.cn-composer-send:focus-visible { outline: none; }
+.cn-composer-send:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Send's widened target may reach left over its neighbours; they stay on top,
+   so a click at the end of a draft or on GIF never sends. */
+.cn-composer-input-line > textarea { position: relative; z-index: 1; }
 
 /* Replies share the same composer; only the overlay's placement differs. */
 .cn-inline-thread .cn-reply-footer { --cn-foot-safe: 0px; bottom: 0; padding: 14px 12px 10px 16px; }
@@ -1556,10 +1561,12 @@ export const CSS = `
 
 /* Standard GIFs (KLIPY). Images load straight from KLIPY on this device. */
 .cn-gif-button {
-  position: relative; flex: 0 0 auto; align-self: flex-end; min-width: var(--cn-composer-slot, 36px); height: var(--cn-composer-slot, 36px); margin: 0 2px 0 0; padding: 0 8px;
+  position: relative; z-index: 1; flex: 0 0 auto; align-self: flex-end; min-width: 44px; height: var(--cn-composer-slot, 36px); margin: 0 2px 0 0; padding: 0 8px;
   display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent;
   color: var(--muted); font: 750 12px/1 var(--font); letter-spacing: .04em; cursor: pointer;
 }
+/* Full 44px width; an invisible strip gives it 44px of height too. */
+.cn-gif-button::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 .cn-gif-button:hover { color: var(--text); background: var(--surface-2, var(--surface)); }
 .cn-gif-button:disabled { opacity: .42; cursor: default; background: transparent; }
 .cn-gif-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
