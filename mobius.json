@@ -86,6 +86,7 @@
     "ui/MessageInput.jsx",
     "ui/interactionRules.js",
     "ui/historyScroll.js",
+    "ui/gifFocus.js",
     "ui/modalFocus.js",
     "ui/newConversation.js",
     "ui/GroupDetails.jsx",
