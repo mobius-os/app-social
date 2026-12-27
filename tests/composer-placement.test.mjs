@@ -55,7 +55,8 @@ test('one-line text is centered, multiline send stays low, and bottom picker cho
   try {
     const result = await renderLayout(process.env.CHROME_BIN, file, { width: 426 })
     assert.ok(Math.abs(result.rows[0].inputCenter - result.rows[0].pillCenter) < 1, JSON.stringify(result))
-    assert.ok(Math.abs(result.rows[1].inputBottom - result.rows[1].sendBottom) < 1, JSON.stringify(result))
+    // As in chat, the drawn disc sits 2px inside its slot, which ends with the text.
+    assert.ok(Math.abs(result.rows[1].inputBottom - result.rows[1].sendBottom - 2) < 1, JSON.stringify(result))
     assert.ok(result.rows.every(row => row.plusWidth === 24))
     // The drawn send circle aligns with the text; its touch target is 44px.
     assert.ok(result.rows.every(row => row.sendTarget === 44), JSON.stringify(result))
@@ -68,20 +69,23 @@ test('one-line text is centered, multiline send stays low, and bottom picker cho
   }
 })
 
-test('reply upload matches the input height while send stays compact with full-size targets', {
+test('reply plus and send use the chat composer sizes with full-size targets', {
   skip: !process.env.CHROME_BIN && 'CHROME_BIN is not configured',
 }, async () => {
   const folder = mkdtempSync(join(tmpdir(), 'social-compact-reply-'))
   const file = join(folder, 'test.html')
   try {
-    writeFileSync(file, `<style>:root{--font:sans-serif;--bg:#fff;--surface:#fff;--text:#111;--border:#ccc;--accent:#7048e8}*{box-sizing:border-box}body{margin:0}${CSS}</style><form class="cn-composer cn-reply-composer"><button class="cn-composer-attach"><svg></svg></button><div class="cn-composer-pill"><div class="cn-composer-input-line"><textarea rows="1">Reply</textarea><button class="cn-composer-send"><svg></svg></button></div></div></form><pre id="result"></pre><script>document.querySelector('#result').textContent=JSON.stringify([...document.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect(),p=getComputedStyle(b,'::before'),s=b.querySelector('svg').getBoundingClientRect();return{w:r.width,h:r.height,circle:r.width-parseFloat(p.left)-parseFloat(p.right),icon:s.width}}))</script>`)
+    writeFileSync(file, `<style>:root{--font:sans-serif;--bg:#fff;--surface:#fff;--text:#111;--border:#ccc;--accent:#7048e8}*{box-sizing:border-box}body{margin:0}${CSS}</style><form class="cn-composer cn-reply-composer"><button class="cn-composer-attach"><svg></svg></button><div class="cn-composer-pill"><div class="cn-composer-input-line"><textarea rows="1">Reply</textarea><button class="cn-composer-send"><svg></svg></button></div></div></form><pre id="result"></pre><script>const tgt=b=>{const r=b.getBoundingClientRect(),a=getComputedStyle(b,'::after'),aw=a.content==='none'?0:parseFloat(a.width)||0,ah=a.content==='none'?0:parseFloat(a.height)||0;return{w:Math.max(r.width,aw),h:Math.max(r.height,ah)}};document.querySelector('#result').textContent=JSON.stringify([...document.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect(),p=getComputedStyle(b,'::before'),s=b.querySelector('svg').getBoundingClientRect(),t=tgt(b);return{w:r.width,h:r.height,tw:t.w,th:t.h,circle:r.width-parseFloat(p.left)-parseFloat(p.right),icon:s.width}}))</script>`)
     for (const width of [320, 426, 1280]) {
       const buttons = await renderLayout(process.env.CHROME_BIN, file, { width })
-      assert.ok(buttons.every(b=>b.w>=44 && b.h>=44),JSON.stringify(buttons))
-      assert.equal(buttons[0].h,46,JSON.stringify(buttons))
-      assert.equal(buttons[0].icon,24)
-      assert.equal(buttons[1].circle,32)
-      assert.equal(buttons[1].icon,18)
+      const phone = width <= 620
+      assert.ok(buttons.every(b=>b.tw>=44 && b.th>=44),JSON.stringify(buttons))
+      // The plus matches chat's Brain: the field's height, 44px phone / 36px desktop.
+      assert.equal(buttons[0].h,phone ? 44 : 36,JSON.stringify(buttons))
+      assert.equal(buttons[0].icon,phone ? 24 : 22)
+      // Send draws chat's disc: the slot less 2px each side.
+      assert.equal(buttons[1].circle,phone ? 32 : 28,JSON.stringify(buttons))
+      assert.equal(buttons[1].icon,phone ? 24 : 22)
     }
   } finally { rmSync(folder,{recursive:true,force:true}) }
 })
@@ -94,15 +98,16 @@ test('inline reply fields scale with compact controls without shrinking targets 
   const file = join(folder, 'test.html')
   try {
     const composer = (id, cls, content = '') => `<form id="${id}" class="cn-composer ${cls}"><button class="cn-composer-attach"><svg></svg></button><div class="cn-composer-pill"><div class="cn-composer-input-line"><textarea rows="1">${content}</textarea><button class="cn-composer-send"><svg></svg></button></div></div></form>`
-    writeFileSync(file, `<style>:root{--font:sans-serif;--bg:#fff;--surface:#fff;--text:#111;--border:#ccc;--accent:#7048e8}*{box-sizing:border-box}body{margin:0}${CSS}</style>${composer('main', '')}<section class="cn-inline-thread">${composer('reply', 'cn-reply-composer')}</section><pre id="result"></pre><script>const rect=n=>n.getBoundingClientRect();document.querySelector('#result').textContent=JSON.stringify(['main','reply'].map(id=>{const form=document.getElementById(id),pill=rect(form.querySelector('.cn-composer-pill')),input=form.querySelector('textarea');return {id,viewportWidth:innerWidth,pillHeight:pill.height,font:parseFloat(getComputedStyle(input).fontSize),overflow:form.scrollWidth>form.clientWidth,targets:[...form.querySelectorAll('button')].map(b=>({w:rect(b).width,h:rect(b).height}))}}))</script>`)
+    writeFileSync(file, `<style>:root{--font:sans-serif;--bg:#fff;--surface:#fff;--text:#111;--border:#ccc;--accent:#7048e8}*{box-sizing:border-box}body{margin:0}${CSS}</style>${composer('main', '')}<section class="cn-inline-thread">${composer('reply', 'cn-reply-composer')}</section><pre id="result"></pre><script>const tgt=b=>{const r=b.getBoundingClientRect(),a=getComputedStyle(b,'::after'),aw=a.content==='none'?0:parseFloat(a.width)||0,ah=a.content==='none'?0:parseFloat(a.height)||0;return{w:Math.max(r.width,aw),h:Math.max(r.height,ah)}};const rect=n=>n.getBoundingClientRect();document.querySelector('#result').textContent=JSON.stringify(['main','reply'].map(id=>{const form=document.getElementById(id),pill=rect(form.querySelector('.cn-composer-pill')),input=form.querySelector('textarea');return {id,viewportWidth:innerWidth,pillHeight:pill.height,font:parseFloat(getComputedStyle(input).fontSize),overflow:form.scrollWidth>form.clientWidth,targets:[...form.querySelectorAll('button')].map(tgt)}}))</script>`)
     for (const width of [320, 426, 1280]) {
       const [main, reply] = await renderLayout(process.env.CHROME_BIN, file, { width })
       assert.equal(reply.viewportWidth, width, 'the fixture uses the requested viewport')
-      assert.equal(main.pillHeight, 50, 'the main composer is unchanged')
-      assert.equal(reply.pillHeight, 46, 'reply field fits its 44px controls and border')
+      const height = width <= 620 ? 44 : 36
+      assert.equal(main.pillHeight, height, 'the chat composer height: 44px phone, 36px desktop')
+      assert.equal(reply.pillHeight, height, 'replies use the same field as every other composer')
       assert.ok(reply.targets.every(b=>b.w>=44&&b.h>=44))
       assert.equal(reply.font, 16, 'mobile inputs retain readable non-zooming type')
-      assert.equal(reply.overflow, false)
+      assert.equal(reply.overflow, false, JSON.stringify({width, main, reply}))
     }
   } finally { rmSync(folder, { recursive: true, force: true }) }
 })

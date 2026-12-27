@@ -11,7 +11,7 @@ const chrome = process.env.CHROME_BIN
 // Base colours only, as a shell from before the neutral roles provides them.
 const BASE = '--font:sans-serif;--bg:#000000;--surface:#171717;--surface-2:#212121;--text:#f5f5f5;--border:#2a2a2a;--accent:#8b6cf7;--accent-fg:#000000;--muted:#a8a8a8'
 // A shell that ships the roles: each one distinct, so the test sees which won.
-const ROLES = '--strong-fill:#123456;--strong-fg:#fedcba;--focus-edge:#00ff00;--hover-wash:#ff0000;--sel-fill:#0000ff;--btn-fill:#abcdef'
+const ROLES = '--accent-fill:#6341d8;--strong-fill:#123456;--strong-fg:#fedcba;--focus-edge:#00ff00;--hover-wash:#ff0000;--sel-fill:#0000ff;--btn-fill:#abcdef'
 
 async function roles(rootVars) {
   const folder = mkdtempSync(join(tmpdir(), 'social-neutral-roles-'))
@@ -49,9 +49,9 @@ async function roles(rootVars) {
 
 test('neutral roles fall back to base colours on a shell without them, including portaled sheets and menus', { skip: !chrome && 'CHROME_BIN is not configured' }, async () => {
   const result = await roles(BASE)
-  // Send is the inverted circle: ink fill, page-colour arrow.
-  assert.equal(result.sendFill, result.text, JSON.stringify(result))
-  assert.equal(result.sendInk, result.bg, JSON.stringify(result))
+  // Send is chat's violet disc; without --accent-fill it uses the accent.
+  assert.equal(result.sendFill, 'rgb(139, 108, 247)', JSON.stringify(result))
+  assert.equal(result.sendInk, 'rgb(0, 0, 0)', 'the theme\'s --accent-fg arrow')
   // Sheets and menus outside .cn-root still resolve the roles.
   const transparent = 'rgba(0, 0, 0, 0)'
   assert.notEqual(result.sheetFocusEdge, transparent, JSON.stringify(result))
@@ -61,8 +61,7 @@ test('neutral roles fall back to base colours on a shell without them, including
 
 test('a shell that ships the neutral roles decides them everywhere', { skip: !chrome && 'CHROME_BIN is not configured' }, async () => {
   const result = await roles(`${BASE};${ROLES}`)
-  assert.equal(result.sendFill, 'rgb(18, 52, 86)', JSON.stringify(result))
-  assert.equal(result.sendInk, 'rgb(254, 220, 186)', JSON.stringify(result))
+  assert.equal(result.sendFill, 'rgb(99, 65, 216)', 'the shell\'s --accent-fill decides Send')
   assert.equal(result.sheetFocusEdge, 'rgb(0, 255, 0)', JSON.stringify(result))
   assert.equal(result.menuWash, 'rgb(255, 0, 0)', JSON.stringify(result))
 })
