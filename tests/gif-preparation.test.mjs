@@ -102,7 +102,7 @@ test('GIF still frames paint first, keep private originals intact and download n
     await writeFile(file, `<pre id="result"></pre><script>${limits};const MAX_BYTES${source}
       (async()=>{try {
         const attachment={mime:'image/gif'},directUrl=null,gif=true,index=undefined,storagePath='private/original.gif';
-        let postId=null,replyId=null,url=null,fullUrl=null,cleanup;
+        let postId=null,replyId=null,url=null,fullUrl=null,cleanup;const download={current:null};
         let resolveLoaded;const loaded=()=>new Promise(resolve=>{resolveLoaded=resolve});
         const setUrl=value=>{url=value;if(value)resolveLoaded?.()},setFullUrl=value=>{fullUrl=value},setFailed=()=>{},reported={current:false};
         const bytes=Uint8Array.from(atob('${animation}'),c=>c.charCodeAt(0)),original=new Blob([bytes],{type:'image/gif'});

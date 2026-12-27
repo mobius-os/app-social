@@ -20,15 +20,18 @@ function scrollerOf(element) {
 
 // The part of the screen the list occupies, and the height being looked at:
 // its middle, sliding to an end as the list reaches that end, so the first and
-// the newest GIF get their turn too.
+// the newest GIF get their turn too. A list that scrolls less than its own
+// height slides the whole way in that shorter distance.
 function viewOf(scroller) {
   const page = scroller === document.scrollingElement
   const rect = page ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect()
   const top = Math.max(rect.top, 0)
   const bottom = Math.min(rect.bottom, window.innerHeight)
   const half = (bottom - top) / 2
-  const above = scroller.scrollTop
-  const below = scroller.scrollHeight - scroller.clientHeight - above
+  const range = scroller.scrollHeight - scroller.clientHeight
+  const pace = range > 0 ? Math.max(1, (bottom - top) / range) : 1
+  const above = scroller.scrollTop * pace
+  const below = range * pace - above
   const line = top + half - Math.max(0, half - above) + Math.max(0, half - below)
   return { top, bottom, line }
 }
@@ -41,10 +44,15 @@ function shownShare(rect, view) {
   return (width * height) / (rect.width * Math.min(rect.height, view.bottom - view.top))
 }
 
+function stop(element) {
+  gifs.get(element)?.(false)
+  if (playing === element) playing = null
+}
+
 function choose() {
   frame = 0
   if (started && !shownShare(started.getBoundingClientRect(), viewOf(scrollerOf(started)))) {
-    gifs.get(started)?.(false)
+    stop(started)
     started = null
   }
   let next = started
@@ -57,7 +65,7 @@ function choose() {
     if (distance < nearest) { next = element; nearest = distance }
   }
   if (next === playing) return
-  gifs.get(playing)?.(false)
+  stop(playing)
   playing = next
   gifs.get(playing)?.(true)
 }
@@ -66,7 +74,14 @@ function schedule() {
   if (!frame) frame = requestAnimationFrame(choose)
 }
 
-function watch(element, onChange, startNow = false) {
+// Somebody chose this GIF, so it plays wherever it sits in its list.
+export function startGif(element) {
+  if (started !== element) stop(started)
+  started = element
+  schedule()
+}
+
+function watch(element, onChange) {
   if (!gifs.size) {
     // Capture sees every scrolling list; the observer also catches layout
     // shifts and panes that appear without a scroll.
@@ -75,10 +90,6 @@ function watch(element, onChange, startNow = false) {
     observer = new IntersectionObserver(schedule, { threshold: [0, 0.5, 1] })
   }
   gifs.set(element, onChange)
-  if (startNow) {
-    gifs.get(started)?.(false)
-    started = element
-  }
   observer.observe(element)
   schedule()
   return () => {
@@ -99,8 +110,8 @@ export function useGifInFocus(elementRef, enabled = true) {
   const [inFocus, setInFocus] = useState(false)
   useEffect(() => {
     if (!enabled || !elementRef.current || typeof IntersectionObserver === 'undefined') return undefined
-    const stop = watch(elementRef.current, setInFocus)
-    return () => { stop(); setInFocus(false) }
+    const unwatch = watch(elementRef.current, setInFocus)
+    return () => { unwatch(); setInFocus(false) }
   }, [enabled])
   return inFocus
 }
@@ -111,7 +122,9 @@ export function useGifOnTap(elementRef) {
   const [on, setOn] = useState(false)
   useEffect(() => {
     if (!on) return undefined
-    return watch(elementRef.current, (inFocus) => { if (!inFocus) setOn(false) }, true)
+    const unwatch = watch(elementRef.current, (inFocus) => { if (!inFocus) setOn(false) })
+    startGif(elementRef.current)
+    return unwatch
   }, [on])
   return [on, setOn]
 }
