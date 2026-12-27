@@ -1267,7 +1267,7 @@ export const CSS = `
   .cn-header .cn-badge { top: 1px; right: 0; }
   .cn-header .cn-nav-dot { top: 3px; right: 3px; }
 }
-@media (max-width: 640px) {
+@media (max-width: 719px) {
   .cn-scroll, .cn-thread-back-row, .cn-thread-bar, .cn-thread-msgs { padding-inline: 16px; }
 }
 
