@@ -800,8 +800,8 @@ export const CSS = `
 }
 .cn-media-gif svg { width: 23px; height: 23px; margin: -3px -3px -3px -4px; flex: 0 0 auto; }
 .cn-media-gif .cn-spinner { width: 17px; height: 17px; flex: 0 0 auto; border-color: rgba(255,255,255,0.3); border-top-color: #fff; }
-/* A gallery tile crops its still; the playing GIF shows whole. */
-.cn-gallery-item .cn-media-playing { object-fit: contain; }
+/* A gallery tile and a message crop their still; the playing GIF shows whole. */
+.cn-gallery-item .cn-media-playing, .cn-message-image .cn-media-playing { object-fit: contain; }
 .cn-message-image { max-height: 320px; border-radius: 15px; }
 .cn-board-image { max-height: 520px; margin-top: 12px; border-radius: 14px; }
 .cn-board-image img { object-fit: contain; }

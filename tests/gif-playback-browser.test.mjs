@@ -87,6 +87,7 @@ const settle=()=>new Promise(r=>setTimeout(r,200))
   at('one').click();await wait(()=>plays('one'));await settle()
   at('private').scrollIntoView({block:'center'});await wait(()=>!plays('one'))
   at('private').click();await wait(()=>plays('private'))
+  const whole=getComputedStyle(at('private').querySelector('.cn-media-playing')).objectFit
   scrollTo(0,0);await wait(()=>!plays('private'));await settle()
   const returned=plays('one')
   root.render(<><div id="busy"><BoardImage post={post('busy')} {...props}/></div><div id="narrow"><BoardImage post={post('narrow',100,1600)} {...props}/></div></>)
@@ -103,7 +104,7 @@ const settle=()=>new Promise(r=>setTimeout(r,200))
   await wait(()=>at('bad').ariaLabel==='Play GIF attachment')
   const failed={plays:plays('bad'),mark:mark('bad'),errors:errors.length}
   root.render(null);await settle()
-  done({before,loading,playing,second,again,stopped,returned,impatient,narrow,failed,opened:opened.length,leftover:made.size})
+  done({before,loading,playing,second,again,stopped,returned,whole,impatient,narrow,failed,opened:opened.length,leftover:made.size})
 }catch(error){done({error:error.stack})}})()
 `)
   assert.equal(result.error, undefined)
@@ -118,6 +119,8 @@ const settle=()=>new Promise(r=>setTimeout(r,200))
     again: { two: false, fetched: 'one,two' },
     stopped: { klipy: true, mark: 'GIF', poster: '1' },
     returned: false,
+    // A conversation crops a tall still, but the playing GIF shows whole.
+    whole: 'contain',
     // Tapping on and off while it downloads never starts a second download.
     impatient: 'busy',
     narrow: { fits: true, tall: true },
