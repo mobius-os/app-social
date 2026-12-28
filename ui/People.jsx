@@ -161,15 +161,19 @@ export default function People({
 
   async function changeBan(target, ban) {
     setRoleBusy(true)
+    let changed = false
     try {
-      await setMemberBan(target.host, ban)
+      // The row stands for a person, so a ban covers every address it merges.
+      for (const host of target.merged || [target.host]) {
+        await setMemberBan(host, ban)
+        changed = true
+      }
       showToast(banChangedMessage(target, ban), 'success')
-      await onRolesChanged?.()
     } catch (error) {
       showToast(error.message || 'The ban couldn’t be changed.', 'error')
-    } finally {
-      setRoleBusy(false)
     }
+    if (changed) await onRolesChanged?.()
+    setRoleBusy(false)
   }
 
   return (
@@ -198,10 +202,12 @@ export default function People({
 
       <div className="cn-people-list">
         {peopleRows(sortByRole(results, communityRoles), {
-          me, conversations, feed, exactHost: needle, directory: needle ? directory : null,
+          me, conversations, feed, isBanned, exactHost: needle, directory: needle ? directory : null,
+          // A moderator's row is the address that holds the role.
+          prefer: user => roleOf(user.host),
         }).map(user => {
           // Owners and admins ban from the row: on hover with a pointer, always shown on touch.
-          const quickBan = canModerate && !roleOf(user.host) && user.host !== me?.host && !user.merged
+          const quickBan = canModerate && !roleOf(user.host) && user.host !== me?.host
           const who = memberLabel(user)
           return (
           <div className={`cn-people-item${quickBan ? ' has-quick-ban' : ''}`} key={user.host}>

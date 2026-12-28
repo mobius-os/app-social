@@ -261,6 +261,14 @@ export async function loadDirectory({ background = false, onStale, force = false
       if (!Array.isArray(users)) throw new Error('Invalid directory response.')
       return rememberDirectory(users)
     })
+    .catch(error => {
+      // Someone who lost access keeps no copy of the member list.
+      if (error.status === 403) {
+        directory = null
+        window.mobius?.storage?.set('cache/people.json', null).catch(() => null)
+      }
+      throw error
+    })
     .finally(() => { directoryLoad = null })
   return directoryLoad
 }
@@ -295,7 +303,7 @@ export function loadLinkedHosts(handle) {
   link.load = lookupHandle(handle).then(record => {
     const confirmed = record?.linked === true && record.handle?.toLowerCase() === handle && Array.isArray(record.hosts)
     link.hosts = confirmed ? record.hosts.map(host => String(host).toLowerCase()) : []
-  }).catch(() => null)
+  }).catch(() => { link.hosts = [] })
   handleLinks.set(handle, link)
   return link.load
 }

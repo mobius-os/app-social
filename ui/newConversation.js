@@ -56,9 +56,12 @@ export function matchingPeople(users, needle) {
 // account registry links them to the same account; the row is then one of those
 // entries, never a mix. Any other entry with that handle keeps its own row, and
 // `showHost` tells such rows apart. `prefer` picks the entry already in use; a
-// search for one exact address shows that entry.
+// search for one exact address shows that entry. `merged` lists the addresses a
+// row stands for. When only some of them are banned they stay apart, so a
+// moderator can see and change each one.
 export function peopleRows(users, {
-  me, directory, conversations = [], feed = [], prefer = () => false, exactHost, linked = linkedHosts,
+  me, directory, conversations = [], feed = [], prefer = () => false, isBanned = () => false, exactHost,
+  linked = linkedHosts,
 } = {}) {
   const matches = groupPeople(users)
   // A search can return just one of several entries; the directory has the rest.
@@ -69,8 +72,10 @@ export function peopleRows(users, {
     const hosts = linked(key.slice(1))
     const account = group.filter(user => hosts.includes(user.host.trim().toLowerCase()))
     const exact = account.find(user => user.host === exactHost)
-    const merged = account.length > 1
-      ? exact || { ...inUse(account, { me, conversations, feed, prefer }), merged: true } : null
+    const alike = account.every(user => isBanned(user.host) === isBanned(account[0].host))
+    const merged = account.length > 1 && alike
+      ? exact || { ...inUse(account, { me, conversations, feed, prefer }), merged: account.map(user => user.host) }
+      : null
     const rows = new Set(found.map(user => merged && account.includes(user) ? merged : user))
     return merged && account.length === group.length ? [...rows]
       : Array.from(rows, user => ({ ...user, showHost: true }))

@@ -8,7 +8,7 @@ import {
   setGroupAdmin, setGroupIcon,
 } from '../api.js'
 import { Avatar } from './Board.jsx'
-import { matchingPeople, peopleNeedle, peopleRows } from './newConversation.js'
+import { confirmSharedHandles, matchingPeople, peopleNeedle, peopleRows } from './newConversation.js'
 import { useSharedHandles } from './sharedHandles.js'
 import { useModalFocus } from './modalFocus.js'
 import { canManageGroup, groupRole, memberActions, roleLabel } from './groupRoles.js'
@@ -305,11 +305,17 @@ export function AddPeople({ group, me, onClose, onUpdated }) {
     if (!input || submitting.current) return
     submitting.current = true; setBusy(true); setError(''); setNotice('')
     try {
-      const [person, another] = rows.filter(row => row.handle?.toLowerCase() === peopleNeedle(input))
-      if (another) throw new Error(`More than one address uses @${peopleNeedle(input)}. Choose one from the list.`)
-      const manual = !input.startsWith('@') && input.includes('.')
-      if (!person && !manual) throw new Error('Choose a person or enter a full Möbius address.')
-      const host = person ? person.host : input
+      let host = input
+      if (input.startsWith('@') || !input.includes('.')) {
+        // The loaded list is capped, so ask who has this handle now.
+        const handle = peopleNeedle(input)
+        const { users } = await searchPeople(handle)
+        await Promise.all(confirmSharedHandles(users))
+        const [person, another] = invitees(users).filter(row => row.handle?.toLowerCase() === handle)
+        if (another) throw new Error(`More than one address uses @${handle}. Choose one from the list.`)
+        if (!person) throw new Error('Choose a person or enter a full Möbius address.')
+        host = person.host
+      }
       const result = await addGroupMember(group.gid, host)
       // Older deployed servers return delivery only; read the exact roster fresh.
       const updated = result.members ? mergeReply(group, result) : await getGroup(group.gid)
@@ -330,8 +336,8 @@ export function AddPeople({ group, me, onClose, onUpdated }) {
   const members = group.members || []
   const isMember = person => members.some(member => member.host === person.host)
   useSharedHandles(people)
-  const rows = peopleRows(people, { me, prefer: isMember }).filter(person => person.host !== me?.host)
-  const matches = matchingPeople(rows, peopleNeedle(address))
+  const invitees = users => peopleRows(users, { me, prefer: isMember }).filter(person => person.host !== me?.host)
+  const matches = matchingPeople(invitees(people), peopleNeedle(address))
   return <div className="cn-scrim" role="dialog" aria-modal="true" aria-label="Add people" onClick={close}>
     <div ref={sheetRef} tabIndex={-1} className="cn-sheet cn-group-create" onClick={event => event.stopPropagation()}>
       <div className="cn-grabber" aria-hidden="true" />

@@ -57,6 +57,7 @@ test('owners and admins ban ordinary members from their People row, not the prof
   // Never a moderator, and never yourself.
   assert.match(people, /const quickBan = canModerate && !roleOf\(user\.host\) && user\.host !== me\?\.host/)
   assert.match(people, /onClick=\{\(\) => changeBan\(user, !isBanned\(user\.host\)\)\}/)
+  assert.match(people, /for \(const host of target\.merged \|\| \[target\.host\]\)/)
   // The profile only manages roles, so only the owner sees that section.
   assert.match(people, /\{isOwner && profile\.host !== me\?\.host && \(/)
   assert.doesNotMatch(people, /changeBan\(profile/)

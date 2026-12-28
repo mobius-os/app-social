@@ -13,7 +13,8 @@ Federated social for Möbius people. Three surfaces:
   the address with an existing chat or group membership, then recent Board
   activity. Any other entry with that handle keeps its own row and shows its
   address, because any installation can claim any handle.
-  Messages, roles and bans remain separate by address.
+  Messages and roles remain separate by address; a ban from a combined row
+  covers all its addresses, which show apart while only some are banned.
 
 The Board stays readable while the owner is signed out or has not joined.
 People and Messages show Join instead of their contents. The Board composer
