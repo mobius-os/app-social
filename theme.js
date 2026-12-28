@@ -1404,85 +1404,143 @@ export const CSS = `
 .cn-group-closed { padding: 18px 24px max(18px, env(safe-area-inset-bottom)); text-align: center; font-size: 14px; line-height: 1.5; color: var(--muted); border-top: 1px solid var(--border); }
 .cn-directory-error li { overflow-wrap: anywhere; }
 
-/* One chat-matching composer across the board, replies, DMs and groups. */
+/* One chat-matching composer across the board, replies, DMs and groups.
+   Mirrors the Möbius chat composer: one shared size set (44px field on
+   phones, 36px on desktop), the flat see-through material with a lit rim,
+   a Brain-sized plus, and a compact violet Send disc. */
 .cn-thread { position: relative; }
+.cn-composer {
+  --cn-composer-height: 36px;
+  --cn-composer-slot: 32px;
+  --cn-composer-icon: 20px;
+  --cn-composer-rim: 13%;
+  --cn-composer-glass: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  --cn-composer-panel: color-mix(in srgb, var(--surface-2) 86%, transparent);
+  --cn-composer-ink: color-mix(in srgb, var(--text) 84%, var(--bg));
+  display: flex; align-items: flex-end; gap: 6px; width: 100%; max-width: 696px; margin: 0 auto; pointer-events: none;
+}
+@media (max-width: 620px) {
+  .cn-composer { --cn-composer-height: 44px; --cn-composer-slot: 36px; --cn-composer-icon: 22px; }
+}
+/* The rim and shadows, declared on the two surfaces that draw them, so the
+   field's focus (a brighter --cn-composer-rim) reaches its own edge. */
+.cn-composer-pill, .cn-composer-attach {
+  --cn-composer-edge:
+    inset 0 0 0 1px color-mix(in srgb, var(--text) var(--cn-composer-rim), transparent),
+    inset 0 1px 0 rgb(255 255 255 / 9%),
+    inset 0 -1px 2px rgb(0 0 0 / 12%),
+    0 2px 6px rgb(0 0 0 / 16%);
+}
 .cn-composer-footer {
+  --cn-foot-safe: var(--mobius-safe-bottom, 0px);
   position: absolute; z-index: 6; left: 0; right: 0;
-  bottom: var(--mobius-safe-bottom, 0px); padding: 8px 12px;
+  bottom: var(--cn-foot-safe); padding: 8px 12px;
   background: transparent; pointer-events: none; isolation: isolate;
 }
+/* Clear down to the field's bottom edge, then dissolve into the page only
+   through the safe area, as the chat footer does. */
 .cn-composer-footer::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
-  left: 0; right: 0; top: -100px; bottom: calc(0px - var(--mobius-safe-bottom, 0px));
-  background: linear-gradient(to bottom, transparent 0%,
-    color-mix(in srgb, var(--bg) 0%, transparent) 68%,
-    color-mix(in srgb, var(--bg) 12%, transparent) 76%,
-    color-mix(in srgb, var(--bg) 42%, transparent) 88%, var(--bg) 98%);
+  left: 0; right: 0; top: -100px; bottom: calc(0px - var(--cn-foot-safe));
+  background: linear-gradient(to bottom,
+    transparent calc(100% - var(--cn-foot-safe) - var(--cn-foot-fade, 8px)),
+    color-mix(in srgb, var(--bg) 70%, transparent) calc(100% - var(--cn-foot-safe)),
+    var(--bg) 100%);
 }
-.cn-composer { display: flex; align-items: flex-end; gap: 8px; width: 100%; max-width: 696px; margin: 0 auto; pointer-events: none; }
+/* Desktop pointers keep the field clear of the screen edge, like chat. */
+@media (hover: hover) and (pointer: fine) {
+  .cn-composer-footer:not(.cn-reply-footer) { padding-bottom: 20px; --cn-foot-fade: 20px; }
+}
+/* Phones: the field reaches 4px further toward the edges, as in chat. */
+@media (max-width: 620px) {
+  .cn-composer-footer:not(.cn-reply-footer) { padding-inline: 8px; }
+}
 .cn-composer-pill {
-  flex: 1; min-width: 0; min-height: 48px; padding: 4px;
+  --cn-pill-pad: calc((var(--cn-composer-height) - var(--cn-composer-slot)) / 2 - 1px);
+  flex: 1; min-width: 0; min-height: var(--cn-composer-height); padding: var(--cn-pill-pad);
   display: flex; align-items: center; gap: 4px;
-  border: 1px solid var(--border); border-radius: 24px;
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  pointer-events: auto; transition: border-color .2s, box-shadow .2s;
+  border: 1px solid transparent; border-radius: calc(var(--cn-composer-height) / 2);
+  background: var(--cn-composer-glass); backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px);
+  box-shadow: var(--cn-composer-edge);
+  pointer-events: auto; transition: box-shadow .2s;
 }
 /* Message box inside the People profile sheet. */
 .cn-profile-composer { max-width: none; margin-top: 18px; pointer-events: auto; }
-.cn-composer-pill:focus-within { border-color: var(--cn-focus-edge); box-shadow: none; }
-.cn-composer-pill.has-children { flex-direction: column; align-items: stretch; border-radius: 22px; }
-.cn-composer-input-line { display: flex; flex: 1; align-items: center; gap: 2px; width: 100%; min-width: 0; }
+.cn-composer-pill:focus-within { --cn-composer-rim: 21%; }
+.cn-composer-pill.has-children { flex-direction: column; align-items: stretch; border-radius: 22px; padding-top: 8px; }
+.cn-composer-input-line { display: flex; flex: 1; align-items: center; gap: 2px; width: 100%; min-width: 0; min-height: var(--cn-composer-slot); }
 .cn-composer-input-line textarea {
-  display: block; flex: 1; min-width: 0; min-height: 24px; max-height: min(132px, 35dvh);
+  display: block; flex: 1; min-width: 0; min-height: 24px; max-height: min(280px, 40dvh);
   padding: 4px 8px 4px 12px; overflow-y: auto; resize: none;
   background: none; border: 0; border-radius: 0; outline: 0;
   color: var(--text); font: 400 16px/1.45 var(--font); -webkit-tap-highlight-color: transparent;
 }
 .cn-composer-input-line textarea:focus-visible { outline: none; }
+/* A reply composer sits inside its thread's capped, clipped panel: keep its
+   draft short enough that the posts above and an attached photo stay reachable. */
+.cn-inline-thread .cn-composer-input-line textarea { max-height: min(132px, 35dvh); }
 .cn-composer-input-line textarea::placeholder { color: var(--muted); }
 .cn-composer-over { margin: 0; padding: 0 12px 6px; color: var(--danger-text, var(--danger)); font: 500 13px/1.3 var(--font); }
-/* A 44px target drawing a 40px circle; the margin keeps the pill's height. */
+/* A compact violet disc in the shared slot (slot minus 2px each side), drawn
+   inside a real 44px target whose negative margins keep the slot's footprint.
+   The target reaches right only to the field's outer edge; any extra width
+   goes left, so the short desktop field never overflows its row. */
 .cn-composer-send {
-  position: relative; width: 44px; height: 44px; margin: -2px; flex: 0 0 auto; align-self: flex-end; padding: 0;
+  --cn-send-overhang: calc((44px - var(--cn-composer-slot)) / 2);
+  --cn-send-right: min(var(--cn-send-overhang), calc(var(--cn-pill-pad, 0px) + 1px));
+  --cn-send-left: calc(2 * var(--cn-send-overhang) - var(--cn-send-right));
+  position: relative; width: 44px; height: 44px;
+  margin: calc(0px - var(--cn-send-overhang)) calc(0px - var(--cn-send-right)) calc(0px - var(--cn-send-overhang)) calc(0px - var(--cn-send-left));
+  flex: 0 0 auto; align-self: flex-end;
+  /* Centre the arrow, and the press, on the disc rather than the lopsided target. */
+  padding: 0 var(--cn-send-right) 0 var(--cn-send-left);
+  transform-origin: calc(var(--cn-send-left) + var(--cn-composer-slot) / 2) 50%;
   display: grid; place-items: center; border: 0; border-radius: 50%;
-  background: transparent; color: var(--cn-strong-fg); cursor: pointer;
-  transition: filter .14s, transform .1s, opacity .14s;
+  background: transparent; color: var(--accent-fg, #fff); cursor: pointer;
+  transition: transform .08s ease;
 }
 .cn-composer-send::before {
-  content: ''; position: absolute; inset: 2px; border-radius: 50%; pointer-events: none;
-  background: var(--cn-strong);
+  content: ''; position: absolute; border-radius: 50%; pointer-events: none;
+  inset: calc(var(--cn-send-overhang) + 2px) calc(var(--cn-send-right) + 2px) calc(var(--cn-send-overhang) + 2px) calc(var(--cn-send-left) + 2px);
+  background: var(--accent-fill, var(--accent)); transition: background-color .16s ease;
 }
-.cn-composer-send svg { position: relative; width: 24px; height: 24px; }
+.cn-composer-send svg { position: relative; width: calc(var(--cn-composer-icon) + 2px); height: calc(var(--cn-composer-icon) + 2px); }
 .cn-composer-send svg path { stroke: currentColor; stroke-width: .24; stroke-linejoin: round; }
-.cn-composer-send:hover:not(:disabled)::before { background: color-mix(in srgb, var(--cn-strong) 86%, var(--cn-strong-fg)); }
-.cn-composer-send:active { transform: scale(.92); }
-.cn-composer-send:disabled { opacity: .42; cursor: default; filter: none; transform: none; }
+.cn-composer-send:hover:not(:disabled)::before { background: var(--accent-fill-hover, var(--accent-hover, var(--accent))); }
+.cn-composer-send:active:not(:disabled) { transform: scale(.94); }
+.cn-composer-send:disabled { cursor: not-allowed; }
+.cn-composer-send:disabled::before { background: var(--border); }
+/* Sits where chat has its Brain: same size, material and rim. */
 .cn-composer-attach {
-  width: 48px; height: 48px; flex: 0 0 auto; padding: 0;
-  display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%;
-  background: color-mix(in srgb, var(--surface) 60%, transparent); color: var(--text);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  pointer-events: auto; cursor: pointer;
+  position: relative; width: var(--cn-composer-height); height: var(--cn-composer-height);
+  flex: 0 0 auto; align-self: flex-end; padding: 0;
+  display: grid; place-items: center; border: 1px solid transparent; border-radius: 50%;
+  background: var(--cn-composer-panel); color: var(--cn-composer-ink);
+  backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px);
+  box-shadow: var(--cn-composer-edge);
+  pointer-events: auto; cursor: pointer; transition: background-color .15s;
 }
-.cn-composer-attach svg { width: 24px; height: 24px; }
-.cn-composer-attach:hover { background: var(--surface-2, var(--surface)); }
+.cn-composer-attach svg { width: calc(var(--cn-composer-icon) + 2px); height: calc(var(--cn-composer-icon) + 2px); }
+/* Like chat's Brain, keep a 48px target around its smaller visible disc. */
+.cn-composer-attach::after {
+  content: ""; position: absolute; top: 50%; left: 50%;
+  width: 48px; height: 48px; transform: translate(-50%, -50%);
+}
+@media (hover: hover) {
+  .cn-composer-attach:hover:not(:disabled) { background-color: color-mix(in srgb, var(--surface-2), var(--text) 4%); }
+}
 .cn-composer-attach:disabled { opacity: .45; cursor: default; }
-.cn-composer-attach:focus-visible,
-.cn-composer-send:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cn-composer-attach:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The ring follows the drawn disc, not the wider invisible target. */
+.cn-composer-send:focus-visible { outline: none; }
+.cn-composer-send:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Send's widened target may reach left over its neighbours; they stay on top,
+   so a click at the end of a draft or on GIF never sends. */
+.cn-composer-input-line > textarea { position: relative; z-index: 1; }
 
-/* Replies share the translucent overlay; only the send circle stays compact. */
-.cn-inline-thread .cn-reply-footer { bottom: 0; padding: 14px 12px 10px 16px; }
-.cn-inline-thread .cn-reply-footer::before { top: -40px; bottom: 0; }
-.cn-reply-composer { gap: 6px; }
-.cn-reply-composer .cn-composer-pill { min-height: 44px; padding: 0; border-radius: 22px; }
-.cn-reply-composer .cn-composer-input-line textarea { padding: 4px 2px 4px 10px; line-height: 1.3; }
-.cn-reply-composer .cn-composer-attach { width: 46px; height: 46px; }
-.cn-reply-composer .cn-composer-send { margin: 0; }
-.cn-reply-composer .cn-composer-send::before { inset: 6px; }
-.cn-reply-composer .cn-composer-send svg { width: 18px; height: 18px; }
+/* Replies share the same composer; only the overlay's placement differs. */
+.cn-inline-thread .cn-reply-footer { --cn-foot-safe: 0px; bottom: 0; padding: 14px 12px 10px 16px; }
+.cn-inline-thread .cn-reply-footer::before { top: -40px; }
 
 /* Mobile navigation sits inline with the brand and account, not in a dock. */
 @media (max-width: 719px) {
@@ -1513,14 +1571,15 @@ export const CSS = `
 
 /* Standard GIFs (KLIPY). Images load straight from KLIPY on this device. */
 .cn-gif-button {
-  flex: 0 0 auto; align-self: flex-end; min-width: 44px; height: 44px; margin: -2px 2px -2px 0; padding: 0 8px;
-  display: grid; place-items: center; border: 0; border-radius: 22px; background: transparent;
+  position: relative; z-index: 1; flex: 0 0 auto; align-self: flex-end; min-width: 44px; height: var(--cn-composer-slot, 36px); margin: 0 2px 0 0; padding: 0 8px;
+  display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent;
   color: var(--muted); font: 750 12px/1 var(--font); letter-spacing: .04em; cursor: pointer;
 }
+/* Full 44px width; an invisible strip gives it 44px of height too. */
+.cn-gif-button::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 .cn-gif-button:hover { color: var(--text); background: var(--surface-2, var(--surface)); }
 .cn-gif-button:disabled { opacity: .42; cursor: default; background: transparent; }
 .cn-gif-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.cn-reply-composer .cn-gif-button { height: 40px; margin: 2px 0; }
 .cn-gif-scrim { position: fixed; z-index: 200; }
 .cn-gif-sheet { display: flex; flex-direction: column; gap: 10px; max-width: 560px; height: min(80vh, 640px); padding: 20px 16px; }
 .cn-gif-sheet .cn-grabber { margin-bottom: 4px; }

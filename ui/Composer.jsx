@@ -1,5 +1,5 @@
 import { Children, useLayoutEffect, useRef } from 'react'
-import { ArrowUp, Plus } from '@openai/apps-sdk-ui/components/Icon'
+import { ArrowRight, Plus } from '@openai/apps-sdk-ui/components/Icon'
 import MessageInput, { keepMessageFocus } from './MessageInput.jsx'
 import { clipboardImageFile } from './interactionRules.js'
 
@@ -36,7 +36,7 @@ export default function Composer({
         {gifAction}
         <button className="cn-composer-send" type="submit" onMouseDown={keepMessageFocus}
                 disabled={sendDisabled} aria-label={sendLabel}>
-          <ArrowUp aria-hidden="true" />
+          <ArrowRight aria-hidden="true" />
         </button>
       </div>
       {/* The text with its GIF link is longer than the service accepts. */}
