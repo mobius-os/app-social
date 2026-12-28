@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Chat, Globe, Users } from '@openai/apps-sdk-ui/components/Icon'
 import { CSS } from './theme.js'
 import * as api from './api.js'
+import { confirmSharedHandles } from './ui/newConversation.js'
 import Board, { Avatar } from './ui/Board.jsx'
 import { primeAvatar } from './avatarCache.js'
 import { noteBoardAvatarDigests } from './avatarHints.js'
@@ -61,18 +62,19 @@ function ParticipationNotice({ me, state, busy, onJoin, onCheck }) {
 }
 
 function JoinAccess({ area, me, loading, busy, error, onJoin }) {
+  if (loading) return <div className="cn-center" role="status">Loading {area}…</div>
   return (
-    <div className="cn-content cn-screen">
+    <div className="cn-content">
       <div className="cn-empty cn-join-access">
         <div className="cn-empty-mark" aria-hidden="true">{area === 'Chats' ? <Chat /> : <Users />}</div>
         <h2 className="cn-empty-title">Join Social to see {area}</h2>
         <p className="cn-empty-text">Community is open to read. Join to see {area.toLowerCase()} and take part.</p>
         <button className="cn-btn cn-btn-primary" type="button" onClick={onJoin}
-                disabled={loading || busy}>
-          {loading ? 'Checking account…' : busy ? 'Joining…' : 'Join Social'}
+                disabled={busy}>
+          {busy ? 'Joining…' : 'Join Social'}
         </button>
         {error && <p className="cn-inline-error" role="alert">{error}</p>}
-        {!loading && me?.handle && <p className="cn-join-privacy">Joining shares @{me.handle} and your profile photo, not your name or email.</p>}
+        {me?.handle && <p className="cn-join-privacy">Joining shares @{me.handle} and your profile photo, not your name or email.</p>}
       </div>
     </div>
   )
@@ -395,11 +397,8 @@ export default function App({ appId, token }) {
         .then((blob) => setAppIconUrl(URL.createObjectURL(blob)))
         .catch(() => {})
       if (meRef.current?.joined && meRef.current?.registration !== 'missing') {
-        api.searchPeople('', undefined, { background: true })
-          .then((found) => window.mobius?.storage?.set('cache/people.json', {
-            users: found.users,
-            cached_at: Date.now(),
-          }))
+        api.loadDirectory({ background: true })
+          .then(confirmSharedHandles)
           .catch(() => null)
       }
     }
@@ -819,7 +818,7 @@ export default function App({ appId, token }) {
         )}
         {tab === 'messages' && (
           canParticipate ? (
-            <Messages canCreate={canParticipate} me={me} conversations={activeConversations} groups={activeGroups}
+            <Messages feed={feed} canCreate={canParticipate} me={me} conversations={activeConversations} groups={activeGroups}
                       messageRequests={pendingConversations} groupRequests={pendingGroups}
                       loadState={messagesState} onRetry={loadConversations}
                       creating={creatingGroup} setCreating={setCreatingGroup}
@@ -834,7 +833,7 @@ export default function App({ appId, token }) {
           )
         )}
         {tab === 'people' && (
-          canParticipate ? <People me={me} canMessage={canParticipate}
+          canParticipate ? <People me={me} canMessage={canParticipate} feed={feed} conversations={activeConversations}
                   communityRoles={communityRoles} bannedHosts={bannedHosts}
                   onRolesChanged={() => loadFeed()}
                   onMessage={(host, name) => openThread(host, name)} showToast={showToast}

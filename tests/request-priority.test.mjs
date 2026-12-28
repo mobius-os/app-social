@@ -97,3 +97,26 @@ test('feed, reply, and directory responses teach the avatar cache each member ha
   assert.equal(avatarDigest('late.example'), digest('d'))
   assert.equal(avatarDigest('plain.example'), null)
 })
+
+test('opening queued replies starts them immediately and never starts them twice', async () => {
+  const started = []
+  let release
+  globalThis.fetch = async url => {
+    started.push(url.split('/').pop())
+    if (started.length === 1) await new Promise(resolve => { release = resolve })
+    return Response.json({ replies: [] })
+  }
+  try {
+    const feed = getFeed()
+    const priority = {}
+    const pending = getReplies('selected', { background: true, priority })
+    assert.deepEqual(started, ['feed?limit=30'])
+    priority.promote()
+    priority.promote()
+    assert.deepEqual(started, ['feed?limit=30', 'selected'])
+    release()
+    await Promise.all([feed, pending])
+    await tick()
+    assert.equal(started.length, 2)
+  } finally { delete globalThis.fetch }
+})

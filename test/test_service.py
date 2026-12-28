@@ -1166,6 +1166,53 @@ mirror_message('dm', 'peer.example', json.loads(path.read_text()), path)
     self.assertEqual(result["me"]["handle"], "owner")
     self.assertEqual(result["me"]["registration"], "missing")
 
+  def test_bootstrap_overlaps_reads_and_only_warms_a_verified_member(self):
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+    with patch.dict(os.environ, {"APP_ID": "7", "APP_SLUG": "social", "APP_STORAGE_DIR": "/tmp/social-bootstrap-test"}):
+      import social_routes
+
+    async def open_social(joined, directory, banned=False, viewer_banned=False):
+      board_started = asyncio.Event()
+      directory_started = asyncio.Event()
+
+      async def feed(*args):
+        board_started.set()
+        if joined:
+          await directory_started.wait()
+        return {"capabilities": {"banned": ["self.example"] if banned else []}}
+
+      async def people(q, *args):
+        directory_started.set()
+        await board_started.wait()
+        return {"users": directory[q], "viewer_banned": viewer_banned}
+
+      with (
+        patch.object(social_routes, "_cached_me_payload", new=AsyncMock(
+          return_value={"joined": joined, "host": "self.example"})),
+        patch.object(social_routes, "_feed_payload", side_effect=feed),
+        patch.object(social_routes, "_people_payload", side_effect=people) as lookup,
+      ):
+        result = await asyncio.wait_for(social_routes.bootstrap_social(None, None), 2)
+        return result, [call.args[0] for call in lookup.await_args_list]
+
+    own = [{"host": "self.example"}]
+    result, calls = asyncio.run(open_social(True, {"": own}))
+    self.assertEqual((result["people"], calls), (own, [""]))
+    result, calls = asyncio.run(open_social(True, {"": [], "self.example": own}))
+    self.assertEqual(result["me"]["registration"], "registered")
+    self.assertEqual(calls, ["", "self.example"])
+    result, _ = asyncio.run(open_social(True, {"": [], "self.example": own}, viewer_banned=True))
+    self.assertNotIn("people", result)
+    result, _ = asyncio.run(open_social(True, {"": None}))
+    self.assertEqual(result["me"]["registration"], "unavailable")
+    self.assertNotIn("people", result)
+    result, calls = asyncio.run(open_social(False, {}))
+    self.assertNotIn("people", result)
+    self.assertEqual(calls, [])
+    result, _ = asyncio.run(open_social(True, {"": own}, banned=True))
+    self.assertNotIn("people", result)
+
   def test_joined_people_search_uses_old_host_only_when_signed_route_is_absent(self):
     import asyncio
     from unittest.mock import AsyncMock, patch

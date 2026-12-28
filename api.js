@@ -72,13 +72,21 @@ function pumpBackground() {
 }
 
 async function call(path, options = {}, responseType = 'json') {
-  const { background = false, ...init } = options
+  const { background = false, priority, ...init } = options
   if (background) {
     return new Promise((resolve, reject) => {
       const job = {
         signal: init.signal,
         reject,
         run: () => request(path, init, responseType).then(resolve, reject),
+      }
+      // A foreground reader can take this job out of the upkeep queue.
+      // Once started, it simply shares the same request.
+      if (priority) priority.promote = () => {
+        const index = backgroundQueue.indexOf(job)
+        if (index < 0) return
+        backgroundQueue.splice(index, 1)
+        resolve(call(path, init, responseType))
       }
       init.signal?.addEventListener('abort', () => {
         const index = backgroundQueue.indexOf(job)
@@ -103,6 +111,9 @@ export const getMe = ({ includeAvatar = true, background = false } = {}) =>
   call(`me?include_avatar=${includeAvatar ? 'true' : 'false'}`, { background })
 export const getBootstrap = () => call('bootstrap').then((result) => {
   noteBoardAvatarDigests(result?.feed?.posts)
+  if (result?.me?.registration === 'registered' && Array.isArray(result.people)) {
+    rememberDirectory(result.people)
+  }
   return result
 })
 export const join = () => call('join', { method: 'POST', body: JSON.stringify({}) })
@@ -184,8 +195,8 @@ export const editBoardText = (postId, text, replyId) =>
   call('edit', { method: 'POST', body: JSON.stringify({
     post_id: postId, text, ...(replyId ? { reply_id: replyId } : {}),
   }) })
-export const getReplies = (postId, { background = false } = {}) =>
-  call(`replies/${encodeURIComponent(postId)}`, { background }).then((result) => {
+export const getReplies = (postId, { background = false, priority } = {}) =>
+  call(`replies/${encodeURIComponent(postId)}`, { background, priority }).then((result) => {
     noteAvatarDigests(result?.replies)
     return result
   })
@@ -196,12 +207,72 @@ export const postReply = (postId, text, { id, attachment, thumbnail } = {}) =>
     ...(attachment ? { attachment } : {}),
     ...(thumbnail ? { thumbnail } : {}),
   }) })
-export const searchPeople = (q, signal, { background = false } = {}) =>
-  call(`people?q=${encodeURIComponent(q.trim().replace(/^@/, ''))}`, { signal, background })
+export const searchPeople = (q, signal, { background = false, priority } = {}) =>
+  call(`people?q=${encodeURIComponent(q.trim().replace(/^@/, ''))}`, { signal, background, priority })
     .then((result) => {
       noteAvatarDigests(result?.users)
       return result
     })
+// Only unfiltered reads share this snapshot. Membership checks and live
+// searches must always reach the signed service, never a cached subset.
+const DIRECTORY_CACHE_MAX_AGE_MS = 60_000
+let directory = null
+let directoryLoad = null
+let directoryPriority = null
+
+function rememberDirectory(users) {
+  noteAvatarDigests(users)
+  directory = { users, cached_at: Date.now() }
+  window.mobius?.storage?.set('cache/people.json', directory).catch(() => null)
+  return users
+}
+
+export function cachedPeople() {
+  return directory?.users ?? null
+}
+
+// Coalesce the initial storage read too: opening the picker while Chats
+// is warming it must not read or overwrite a second snapshot.
+let savedDirectoryLoad
+async function restoreDirectory() {
+  try {
+    const saved = await window.mobius?.storage?.get('cache/people.json')
+    if (!directory && Array.isArray(saved?.users)) {
+      noteAvatarDigests(saved.users)
+      directory = saved
+    }
+  } catch { /* Continue with a live read. */ }
+}
+
+export async function loadDirectory({ background = false, onStale, force = false } = {}) {
+  if (!directory) await (savedDirectoryLoad ||= restoreDirectory())
+  if (directory && !force) {
+    const age = Date.now() - Number(directory.cached_at)
+    if (age >= 0 && age < DIRECTORY_CACHE_MAX_AGE_MS) return directory.users
+    onStale?.(directory.users)
+  }
+  if (directoryLoad) {
+    if (!background) directoryPriority.promote?.()
+    return directoryLoad
+  }
+  directoryPriority = {}
+  directoryLoad = searchPeople('', undefined, { background, priority: directoryPriority })
+    .then(({ users }) => {
+      if (!Array.isArray(users)) throw new Error('Invalid directory response.')
+      return rememberDirectory(users)
+    })
+    .catch(error => {
+      // Someone who lost access keeps no copy of the member list.
+      if (error.status === 403) {
+        directory = null
+        window.mobius?.storage?.set('cache/people.json', null).catch(() => null)
+      }
+      throw error
+    })
+    .finally(() => { directoryLoad = null })
+  return directoryLoad
+}
+
 // The Community owner promotes, demotes, or hands over ownership.
 export const setCommunityRole = (host, role) =>
   call('community/role', { method: 'POST', body: JSON.stringify({ host, role }) })
@@ -209,6 +280,34 @@ export const setMemberBan = (host, banned) =>
   call('community/ban', { method: 'POST', body: JSON.stringify({ host, banned }) })
 export const getPeer = (host, signal, { background = false } = {}) =>
   call(`peer/${encodeURIComponent(host)}`, { signal, background })
+export async function lookupHandle(handle) {
+  const response = await fetch('/api/identity/handles/' + encodeURIComponent(handle), {
+    headers: { Authorization: 'Bearer ' + bearer },
+    signal: AbortSignal.timeout(6000),
+  })
+  if (!response.ok) throw new Error('Handle unavailable')
+  return response.json()
+}
+
+// The addresses the account registry links to a handle. The directory only
+// repeats what each Möbius says its handle is, so this alone shows that two
+// entries with one handle are one person. An answer is reused for a minute.
+const handleLinks = new Map()
+
+export const linkedHosts = handle => handleLinks.get(handle)?.hosts ?? []
+
+export function loadLinkedHosts(handle) {
+  const known = handleLinks.get(handle)
+  if (known && Date.now() - known.at < DIRECTORY_CACHE_MAX_AGE_MS) return known.load
+  const link = { hosts: known?.hosts ?? [], at: Date.now() }
+  link.load = lookupHandle(handle).then(record => {
+    const confirmed = record?.linked === true && record.handle?.toLowerCase() === handle && Array.isArray(record.hosts)
+    link.hosts = confirmed ? record.hosts.map(host => String(host).toLowerCase()) : []
+  }).catch(() => { link.hosts = [] })
+  handleLinks.set(handle, link)
+  return link.load
+}
+
 export async function getAppIcon(appId) {
   const response = await fetch(`/api/apps/${appId}/icon`, {
     headers: { Authorization: `Bearer ${bearer}` },
