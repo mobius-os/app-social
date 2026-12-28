@@ -15,9 +15,6 @@ export const CSS = `
    theme's neutral roles, with fallbacks for a shell that predates them.
    Declared on :root so sheets and menus portaled to <body> share them. */
 :root {
-  --cn-btn: var(--btn-fill, var(--surface-2));
-  --cn-btn-hover: var(--btn-fill-hover, color-mix(in srgb, var(--surface-2) 88%, var(--text)));
-  --cn-btn-edge: var(--btn-edge, color-mix(in srgb, var(--text) 12%, transparent));
   --cn-sel: var(--sel-fill, var(--surface-2));
   --cn-wash: var(--hover-wash, color-mix(in srgb, var(--text) 6%, transparent));
   --cn-focus-edge: var(--focus-edge, color-mix(in srgb, var(--text) 40%, var(--border)));
@@ -182,9 +179,11 @@ export const CSS = `
 }
 @media (hover: hover) and (pointer: fine) {
   .cn-post-head > .cn-own-actions { top: 4px; }
-  /* The time steps aside for the icons instead of being half covered. */
-  .cn-post.is-moderated:is(:hover, :focus-within) .cn-post-head { padding-right: 44px; }
-  .cn-post.is-mine:is(:hover, :focus-within) .cn-post-head { padding-right: 84px; }
+  /* The time steps aside for the icons, exactly when they show (above). */
+  .cn-post.is-moderated { --cn-icons: 44px; }
+  .cn-post.is-mine { --cn-icons: 84px; }
+  .cn-post:hover:not(:has(.cn-inline-replies:hover, .cn-reply-composer:hover)) .cn-post-head,
+  .cn-post-head:has(> .cn-own-actions:focus-within) { padding-right: var(--cn-icons, 0); }
 }
 @media (hover: none) {
   .cn-inline-edit-hint { visibility: hidden; }
@@ -1338,6 +1337,7 @@ export const CSS = `
 }
 @media (max-width: 719px) {
   .cn-scroll, .cn-thread-back-row, .cn-thread-bar, .cn-thread-msgs { padding-inline: 16px; }
+  .cn-fab-wrap { right: 16px; }
 }
 
 /* Standard GIFs (KLIPY). Images load straight from KLIPY on this device. */

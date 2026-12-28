@@ -34,3 +34,39 @@ test('the toolbar groups phone icons against the account and rests desktop tabs 
     }
   } finally { rmSync(folder,{recursive:true,force:true}) }
 })
+
+// A pointer device reveals the buttons on hover or focus. The date makes room
+// only then, never while the pointer or the keyboard is in the replies. Headless
+// Chrome has no mouse, so the fixture turns the pointer styles on itself.
+test('the date steps aside only while the edit and delete buttons show', { skip: !chrome && 'CHROME_BIN is required' }, async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'social-post-date-'))
+  const pointerCss = CSS.replaceAll('(hover: hover) and (pointer: fine)', 'all').replaceAll('(hover: none)', 'not all')
+  try {
+    const file = join(folder, 'fixture.html')
+    writeFileSync(file, `<style>:root{--font:sans-serif;--bg:#000;--text:#fff}*{box-sizing:border-box;transition:none!important}body{margin:0}${pointerCss}</style>
+      <article class="cn-post is-mine"><span class="cn-avatar">s</span><div class="cn-post-main">
+        <div class="cn-post-head"><button class="cn-person"><span class="cn-person-name">@sample</span></button>
+          <time class="cn-meta cn-post-time">Dec 25, 13:36</time>
+          <div class="cn-own-actions"><button class="cn-own-action">E</button><button class="cn-own-action">D</button></div></div>
+        <div class="cn-post-body"><p class="cn-post-copy">Sample text</p></div>
+        <div class="cn-inline-replies"><p>A reply</p></div>
+        <div class="cn-reply-composer"><textarea></textarea></div></div></article>`)
+    const result = await renderLayout(chrome, file, { width: 900, height: 500, drive: async send => {
+      const run = async expression => (await send('Runtime.evaluate', { returnByValue: true, expression })).result.value
+      const look = () => run(`({ shown: getComputedStyle(document.querySelector('.cn-own-actions')).opacity === '1',
+        aside: document.querySelector('.cn-post-time').getBoundingClientRect().right <= document.querySelector('.cn-own-actions').getBoundingClientRect().left })`)
+      const point = async name => {
+        const at = await run(`(() => { const r = document.querySelector('${name}').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 } })()`)
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at })
+        return look()
+      }
+      const focus = async name => { await run(`document.querySelector('${name}').focus()`); return look() }
+      const seen = { rest: await look(),
+        post: await point('.cn-post-copy'), reply: await point('.cn-inline-replies') }
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 490 })
+      return { ...seen, writing: await focus('textarea'), action: await focus('.cn-own-action') }
+    } })
+    const hidden = { shown: false, aside: false }, shown = { shown: true, aside: true }
+    assert.deepEqual(result, { rest: hidden, post: shown, reply: hidden, writing: hidden, action: shown })
+  } finally { rmSync(folder, { recursive: true, force: true }) }
+})
