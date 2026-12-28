@@ -1301,20 +1301,26 @@ export const CSS = `
   }
   .cn-header-chip { max-width: 100%; }
   .cn-nav-mobile { display: none; }
-  .cn-nav-wide {
-    display: flex; align-self: center;
-    width: auto; margin: 0 0 0 auto; padding: 2px; gap: 2px;
-    background: color-mix(in srgb, var(--surface) 70%, transparent);
-    border: 1px solid var(--border); border-radius: 11px;
-    backdrop-filter: none; -webkit-backdrop-filter: none;
-  }
+  /* News tabs, as in the App Store: plain text on the header's hairline, a 2px
+     underline inset to the label. */
+  .cn-nav-wide { display: flex; align-self: stretch; align-items: stretch; gap: 6px; margin: -4px auto -4px 14px; }
   .cn-nav-wide .cn-nav-item {
-    flex: 0 0 auto; min-width: 92px; min-height: 44px; padding: 0 11px;
-    flex-direction: row; gap: 7px; border-radius: 8px; font-size: 12.5px;
+    flex: 0 0 auto; min-height: 44px; padding: 0 8px; flex-direction: row; gap: 7px;
+    border-radius: 0; background: none; font: 600 14px/1 var(--font);
   }
-  .cn-nav-wide .cn-nav-item svg { width: 18px; height: 18px; }
-  .cn-nav-wide .cn-badge { top: -3px; right: 2px; }
-  .cn-nav-wide .cn-nav-dot { top: 3px; right: 5px; }
+  .cn-nav-wide .cn-nav-item > svg { display: none; }
+  .cn-nav-wide .cn-nav-item::after {
+    content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; z-index: 1; height: 2px;
+    border-radius: 2px 2px 0 0;
+  }
+  .cn-nav-wide .cn-nav-item.is-active::after { background: currentColor; }
+  .cn-nav-wide .cn-nav-item:focus-visible { outline-offset: -4px; border-radius: 8px; }
+  /* Counts and dots follow the label instead of sitting on an icon. */
+  .cn-nav-wide :is(.cn-badge, .cn-nav-dot) { position: static; order: 1; }
+  .cn-nav-wide .cn-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 12px; }
+  .cn-nav-wide .cn-nav-dot { width: 7px; height: 7px; }
+  /* The account is information, not a button, so it has no frame. */
+  .cn-header-chip { padding: 0; border: 0; border-radius: 0; background: none; font-size: 14px; font-weight: 600; }
   .cn-scroll { padding-bottom: 32px; }
   .cn-scrim { align-items: center; padding: 24px; }
   .cn-sheet { border-radius: 16px; max-width: 540px; max-height: min(85vh, 760px); box-shadow: none; }
