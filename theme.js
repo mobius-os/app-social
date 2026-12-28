@@ -1472,6 +1472,9 @@ export const CSS = `
   color: var(--text); font: 400 16px/1.45 var(--font); -webkit-tap-highlight-color: transparent;
 }
 .cn-composer-input-line textarea:focus-visible { outline: none; }
+/* A reply composer sits inside its thread's capped, clipped panel: keep its
+   draft short enough that the posts above and an attached photo stay reachable. */
+.cn-inline-thread .cn-composer-input-line textarea { max-height: min(132px, 35dvh); }
 .cn-composer-input-line textarea::placeholder { color: var(--muted); }
 .cn-composer-over { margin: 0; padding: 0 12px 6px; color: var(--danger-text, var(--danger)); font: 500 13px/1.3 var(--font); }
 /* A compact violet disc in the shared slot (slot minus 2px each side), drawn
@@ -1484,7 +1487,10 @@ export const CSS = `
   --cn-send-left: calc(2 * var(--cn-send-overhang) - var(--cn-send-right));
   position: relative; width: 44px; height: 44px;
   margin: calc(0px - var(--cn-send-overhang)) calc(0px - var(--cn-send-right)) calc(0px - var(--cn-send-overhang)) calc(0px - var(--cn-send-left));
-  flex: 0 0 auto; align-self: flex-end; padding: 0;
+  flex: 0 0 auto; align-self: flex-end;
+  /* Centre the arrow, and the press, on the disc rather than the lopsided target. */
+  padding: 0 var(--cn-send-right) 0 var(--cn-send-left);
+  transform-origin: calc(var(--cn-send-left) + var(--cn-composer-slot) / 2) 50%;
   display: grid; place-items: center; border: 0; border-radius: 50%;
   background: transparent; color: var(--accent-fg, #fff); cursor: pointer;
   transition: transform .08s ease;

@@ -75,7 +75,7 @@ test('reply plus and send use the chat composer sizes with full-size targets', {
   const folder = mkdtempSync(join(tmpdir(), 'social-compact-reply-'))
   const file = join(folder, 'test.html')
   try {
-    writeFileSync(file, `<style>:root{--font:sans-serif;--bg:#fff;--surface:#fff;--text:#111;--border:#ccc;--accent:#7048e8}*{box-sizing:border-box}body{margin:0}${CSS}</style><form class="cn-composer cn-reply-composer"><button class="cn-composer-attach"><svg></svg></button><div class="cn-composer-pill"><div class="cn-composer-input-line"><textarea rows="1">Reply</textarea><button class="cn-composer-send"><svg></svg></button></div></div></form><pre id="result"></pre><script>const tgt=b=>{const r=b.getBoundingClientRect(),a=getComputedStyle(b,'::after'),aw=a.content==='none'?0:parseFloat(a.width)||0,ah=a.content==='none'?0:parseFloat(a.height)||0;return{w:Math.max(r.width,aw),h:Math.max(r.height,ah)}};document.querySelector('#result').textContent=JSON.stringify([...document.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect(),p=getComputedStyle(b,'::before'),s=b.querySelector('svg').getBoundingClientRect(),t=tgt(b);return{w:r.width,h:r.height,tw:t.w,th:t.h,circle:r.width-parseFloat(p.left)-parseFloat(p.right),icon:s.width}}))</script>`)
+    writeFileSync(file, `<style>:root{--font:sans-serif;--bg:#fff;--surface:#fff;--text:#111;--border:#ccc;--accent:#7048e8}*{box-sizing:border-box}body{margin:0}${CSS}</style><form class="cn-composer cn-reply-composer"><button class="cn-composer-attach"><svg></svg></button><div class="cn-composer-pill"><div class="cn-composer-input-line"><textarea rows="1">Reply</textarea><button class="cn-composer-send"><svg></svg></button></div></div></form><pre id="result"></pre><script>const tgt=b=>{const r=b.getBoundingClientRect(),a=getComputedStyle(b,'::after'),aw=a.content==='none'?0:parseFloat(a.width)||0,ah=a.content==='none'?0:parseFloat(a.height)||0;return{w:Math.max(r.width,aw),h:Math.max(r.height,ah)}};document.querySelector('#result').textContent=JSON.stringify([...document.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect(),p=getComputedStyle(b,'::before'),s=b.querySelector('svg').getBoundingClientRect(),t=tgt(b);const cx=r.left+parseFloat(p.left)+(r.width-parseFloat(p.left)-parseFloat(p.right))/2,cy=r.top+parseFloat(p.top)+(r.height-parseFloat(p.top)-parseFloat(p.bottom))/2;return{w:r.width,h:r.height,tw:t.w,th:t.h,circle:r.width-parseFloat(p.left)-parseFloat(p.right),icon:s.width,dx:s.left+s.width/2-cx,dy:s.top+s.height/2-cy}}))</script>`)
     for (const width of [320, 426, 1280]) {
       const buttons = await renderLayout(process.env.CHROME_BIN, file, { width })
       const phone = width <= 620
@@ -86,6 +86,8 @@ test('reply plus and send use the chat composer sizes with full-size targets', {
       // Send draws chat's disc: the slot less 2px each side.
       assert.equal(buttons[1].circle,phone ? 32 : 28,JSON.stringify(buttons))
       assert.equal(buttons[1].icon,phone ? 24 : 22)
+      // The arrow sits on the disc's centre, even where the target reaches further left.
+      assert.deepEqual([buttons[1].dx,buttons[1].dy],[0,0],JSON.stringify({width,send:buttons[1]}))
     }
   } finally { rmSync(folder,{recursive:true,force:true}) }
 })
