@@ -115,3 +115,23 @@ test('inline reply fields scale with compact controls without shrinking targets 
     }
   } finally { rmSync(folder, { recursive: true, force: true }) }
 })
+
+test('focusing the field brightens its rim', {
+  skip: !process.env.CHROME_BIN && 'CHROME_BIN is not configured',
+}, async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'social-composer-focus-'))
+  const file = join(folder, 'test.html')
+  try {
+    writeFileSync(file, `<style>:root{--font:sans-serif;--bg:#fff;--surface:#fff;--surface-2:#eee;--text:#111;--border:#ccc;--accent:#7048e8}*{box-sizing:border-box}body{margin:0}${CSS}.cn-composer-pill{transition:none}</style><form class="cn-composer"><button class="cn-composer-attach" type="button"><svg></svg></button><div class="cn-composer-pill"><div class="cn-composer-input-line"><textarea rows="1"></textarea><button class="cn-composer-send"><svg></svg></button></div></div></form><pre id="result"></pre><script>const pill=document.querySelector('.cn-composer-pill'),plus=document.querySelector('.cn-composer-attach'),shadow=n=>getComputedStyle(n).boxShadow;const rest=shadow(pill),plusRest=shadow(plus);document.querySelector('textarea').focus();document.querySelector('#result').textContent=JSON.stringify({focused:pill.matches(':focus-within'),rest,focus:shadow(pill),plusRest,plusFocus:shadow(plus)})</script>`)
+    for (const width of [390, 1280]) {
+      const row = await renderLayout(process.env.CHROME_BIN, file, { width })
+      assert.equal(row.focused, true, 'the fixture focuses the field')
+      // The edge is computed on the pill itself, so the focused rim reaches it.
+      assert.notEqual(row.focus, row.rest, JSON.stringify({ width, row }))
+      assert.match(row.rest, /0\.13\)/, JSON.stringify(row))
+      assert.match(row.focus, /0\.21\)/, JSON.stringify(row))
+      // The plus keeps its resting edge: focus never lights both.
+      assert.equal(row.plusFocus, row.plusRest)
+    }
+  } finally { rmSync(folder, { recursive: true, force: true }) }
+})

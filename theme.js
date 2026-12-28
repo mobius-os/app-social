@@ -1417,15 +1417,19 @@ export const CSS = `
   --cn-composer-glass: color-mix(in srgb, var(--surface-2) 60%, transparent);
   --cn-composer-panel: color-mix(in srgb, var(--surface-2) 86%, transparent);
   --cn-composer-ink: color-mix(in srgb, var(--text) 84%, var(--bg));
+  display: flex; align-items: flex-end; gap: 6px; width: 100%; max-width: 696px; margin: 0 auto; pointer-events: none;
+}
+@media (max-width: 620px) {
+  .cn-composer { --cn-composer-height: 44px; --cn-composer-slot: 36px; --cn-composer-icon: 22px; }
+}
+/* The rim and shadows, declared on the two surfaces that draw them, so the
+   field's focus (a brighter --cn-composer-rim) reaches its own edge. */
+.cn-composer-pill, .cn-composer-attach {
   --cn-composer-edge:
     inset 0 0 0 1px color-mix(in srgb, var(--text) var(--cn-composer-rim), transparent),
     inset 0 1px 0 rgb(255 255 255 / 9%),
     inset 0 -1px 2px rgb(0 0 0 / 12%),
     0 2px 6px rgb(0 0 0 / 16%);
-  display: flex; align-items: flex-end; gap: 6px; width: 100%; max-width: 696px; margin: 0 auto; pointer-events: none;
-}
-@media (max-width: 620px) {
-  .cn-composer { --cn-composer-height: 44px; --cn-composer-slot: 36px; --cn-composer-icon: 22px; }
 }
 .cn-composer-footer {
   --cn-foot-safe: var(--mobius-safe-bottom, 0px);
