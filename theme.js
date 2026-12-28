@@ -495,10 +495,15 @@ export const CSS = `
 /* ── Thread ─────────────────────────────────────────────────────────────── */
 .cn-thread { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .cn-thread-bar {
+  --cn-inset: var(--m-space-6, 24px);
   flex: 0 0 auto; position: relative; z-index: 5;
   display: flex; align-items: center; gap: 10px;
-  min-height: 48px; padding: 0 var(--m-space-6, 24px) 8px;
-  background: var(--bg); border-bottom: 1px solid var(--border-light, var(--border));
+  min-height: 48px; padding: 0 var(--cn-inset) 8px; background: var(--bg);
+}
+/* The line spans the content, like the app header's, not the window. */
+.cn-thread-bar::after {
+  content: ""; position: absolute; inset: auto var(--cn-inset) 0; height: 1px;
+  background: var(--border-light, var(--border));
 }
 /* "‹ Chats" back link on its own line above the chat's name. */
 .cn-thread-back-row { flex: 0 0 auto; padding: 0 var(--m-space-6, 24px); }
@@ -1086,7 +1091,7 @@ export const CSS = `
   .cn-nav-wide .cn-nav-dot { width: 7px; height: 7px; }
   .cn-header-chip { font-size: 14px; font-weight: 600; }
   .cn-scroll { padding-bottom: 32px; }
-  .cn-thread-bar { padding-inline: max(24px, calc((100% - 712px) / 2)); }
+  .cn-thread-bar { --cn-inset: max(24px, calc((100% - 712px) / 2)); }
   .cn-thread-back-row { padding-inline: max(24px, calc((100% - 712px) / 2)); }
   .cn-thread-msgs { padding-inline: max(24px, calc((100% - 712px) / 2)); }
 }
@@ -1336,7 +1341,8 @@ export const CSS = `
   .cn-header .cn-nav-dot { top: 3px; right: 3px; }
 }
 @media (max-width: 719px) {
-  .cn-scroll, .cn-thread-back-row, .cn-thread-bar, .cn-thread-msgs { padding-inline: 16px; }
+  .cn-scroll, .cn-thread-back-row, .cn-thread-msgs { padding-inline: 16px; }
+  .cn-thread-bar { --cn-inset: 16px; }
   .cn-fab-wrap { right: 16px; }
 }
 

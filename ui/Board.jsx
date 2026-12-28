@@ -1299,7 +1299,7 @@ export default function Board({
                   {(mine || moderating) && !editingPost && (
                     <OwnActions kind="message" disabled={handoffBusy || participationBusy || Boolean(editing?.saving)}
                       onEdit={mine && authorEdits ? () => startEdit(post.id, null, post.text) : null}
-                      onDelete={() => { setDeleteTarget(post) }} />
+                      onDelete={() => setDeleteTarget(post)} />
                   )}
                 </div>
                 <div className="cn-post-body">
