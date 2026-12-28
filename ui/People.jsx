@@ -1,26 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import { Telescope, X } from '@openai/apps-sdk-ui/components/Icon'
 import { Button, EmptyState, ErrorState, IconButton, SearchField, Spinner } from '@mobius/ui'
-import { searchPeople, sendMessage, setCommunityRole, setMemberBan } from '../api.js'
+import { cachedPeople, loadDirectory, searchPeople, sendMessage, setCommunityRole, setMemberBan } from '../api.js'
 import { TEXT_LIMITS } from '../text_limits.js'
 import Composer from './Composer.jsx'
 import { GifButton, GifPicker, SelectedGifStrip, useGifChoice } from './Gifs.jsx'
 import { gifCaptionLimit, gifTextOverflow, withGif } from '../gifs.js'
-import { noteAvatarDigests } from '../avatarHints.js'
+import { peopleRows, matchingPeople, peopleNeedle, memberLabel } from './newConversation.js'
+import { useSharedHandles } from './sharedHandles.js'
 import { Avatar, RoleLabel, useProfile } from './Board.jsx'
 import { useModalFocus } from './modalFocus.js'
 import { focusProfileReturnTarget, membershipDuration, profileSendIdentity } from '../profile.js'
 import { banChangedMessage, roleChangedMessage, roleOf as roleIn, sortByRole } from './communityRoles.js'
 
-const DIRECTORY_CACHE_MAX_AGE_MS = 60_000
-
 export default function People({
-  me, canMessage, onMessage, showToast, requestedProfile, onProfileRequestHandled,
+  me, conversations, feed, canMessage, onMessage, showToast, requestedProfile, onProfileRequestHandled,
   communityRoles = {}, bannedHosts = [], onRolesChanged,
 }) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState(null)
-  const [state, setState] = useState('loading')
+  const [directory, setDirectory] = useState(cachedPeople)
+  const [searchResult, setSearchResult] = useState(null)
+  const needle = peopleNeedle(query)
+  const current = searchResult?.needle === needle ? searchResult : null
+  const results = current?.users ?? matchingPeople(directory || [], needle)
+  useSharedHandles(needle && directory ? [...results, ...directory] : results)
+  const state = current?.state || (results.length ? 'ready' : 'loading')
   const [searchAttempt, setSearchAttempt] = useState(0)
   const [selectedHost, setSelectedHost] = useState(null)
   const [selectedSeed, setSelectedSeed] = useState(null)
@@ -53,48 +57,31 @@ export default function People({
   useEffect(() => {
     const controller = new AbortController()
     let active = true
-    let timer = null
-    const normalizedQuery = query.trim()
-    setState('loading')
-    if (normalizedQuery) setResults(null)
-
-    const search = async () => {
-      try {
-        const found = await searchPeople(query, controller.signal)
-        if (!active) return
-        setResults(found.users)
-        setState('ready')
-        if (!normalizedQuery) {
-          window.mobius?.storage?.set('cache/people.json', {
-            users: found.users,
-            cached_at: Date.now(),
-          }).catch(() => null)
-        }
-      } catch (error) {
-        if (!active) return
-        window.mobius?.signal?.('error', { message: error.message, source: 'people' })
-        setState('error')
-      }
+    let timer
+    setSearchResult(null)
+    function failed(error) {
+      if (!active) return
+      window.mobius?.signal?.('error', { message: error.message, source: 'people' })
+      if (error.status === 403) setDirectory(null)
+      setSearchResult({ needle, state: 'error', users: error.status === 403 ? [] : null })
     }
-
-    if (normalizedQuery) {
-      // Debounce belongs to this query; cleanup invalidates both timer and response.
-      timer = setTimeout(search, 180)
+    if (needle) {
+      // The unfiltered response is capped. Always reconcile, even on a hit.
+      timer = setTimeout(() => {
+        searchPeople(needle, controller.signal).then(({ users }) => {
+          if (active) setSearchResult({ needle, users, state: 'ready' })
+        }).catch(failed)
+      }, 180)
     } else {
-      window.mobius?.storage?.get('cache/people.json').then((cached) => {
-        if (!active) return
-        const hasPeople = Array.isArray(cached?.users)
-        if (hasPeople) {
-          noteAvatarDigests(cached.users)
-          setResults(cached.users)
-          setState('ready')
-        }
-        if (hasPeople && Date.now() - Number(cached.cached_at || 0) < DIRECTORY_CACHE_MAX_AGE_MS) return
-        search()
-      }).catch(search)
+      loadDirectory({ onStale: users => { if (active) setDirectory(users) } })
+        .then(users => {
+          if (!active) return
+          setDirectory(users)
+          setSearchResult({ needle, users, state: 'ready' })
+        }).catch(failed)
     }
     return () => { active = false; clearTimeout(timer); controller.abort() }
-  }, [query, searchAttempt])
+  }, [needle, searchAttempt])
 
   useEffect(() => {
     if (requestedProfile) {
@@ -175,52 +162,60 @@ export default function People({
 
   async function changeBan(target, ban) {
     setRoleBusy(true)
+    let changed = false
     try {
-      await setMemberBan(target.host, ban)
+      // The row stands for a person, so a ban covers every address it merges.
+      for (const host of target.merged || [target.host]) {
+        await setMemberBan(host, ban)
+        changed = true
+      }
       showToast(banChangedMessage(target, ban), 'success')
-      await onRolesChanged?.()
     } catch (error) {
       showToast(error.message || 'The ban couldn’t be changed.', 'error')
-    } finally {
-      setRoleBusy(false)
     }
+    if (changed) await onRolesChanged?.()
+    setRoleBusy(false)
   }
 
   return (
-    <div className={`cn-content cn-screen${selectedHost ? ' has-dialog' : ''}`}>
+    <div className="cn-content">
       <SearchField ref={peopleSearchRef} className="cn-people-search" value={query} onChange={setQuery}
                    autoComplete="off" spellCheck={false}
-                   placeholder="Search people by handle" label="Search people" />
+                   placeholder="Search by handle" label="Search people" />
 
       {state === 'loading' && <p className="cn-search-status" role="status">Searching people…</p>}
       {state === 'error' && (
         <ErrorState title="Directory unavailable" onRetry={() => setSearchAttempt(attempt => attempt + 1)}>
-          The global directory couldn’t be reached right now.
+          {results.length ? 'Showing saved matches. Live results are unavailable.' : 'The global directory couldn’t be reached right now.'}
         </ErrorState>
       )}
 
       <div className="cn-people-list">
-        {sortByRole(results || [], communityRoles).map((user) => {
+        {peopleRows(sortByRole(results, communityRoles), {
+          me, conversations, feed, isBanned, exactHost: needle, directory: needle ? directory : null,
+          // A moderator's row is the address that holds the role.
+          prefer: user => roleOf(user.host),
+        }).map(user => {
           // Owners and admins ban from the row: on hover with a pointer, always shown on touch.
           const quickBan = canModerate && !roleOf(user.host) && user.host !== me?.host
-          const who = user.handle ? `@${user.handle}` : 'this member'
+          const who = memberLabel(user)
           return (
           <div className={`cn-people-item${quickBan ? ' has-quick-ban' : ''}`} key={user.host}>
-          <button className="cn-row"
-                  onClick={(event) => {
-                    profileReturnFocus.current = event.currentTarget
-                    setSelectedHost(user.host)
-                    setSelectedSeed(user)
-                  }}>
+          <button className="cn-row" onClick={event => {
+            profileReturnFocus.current = event.currentTarget
+            setSelectedHost(user.host)
+            setSelectedSeed(user)
+          }}>
             <Avatar name={user.handle} host={user.host} remote lazy />
             <span className="cn-row-copy">
               <span className="cn-row-top">
                 <span className="cn-row-name">
-                  <strong>{user.handle ? `@${user.handle}` : 'Social member'}{user.host === me?.host ? ' (you)' : ''}</strong>
+                  <strong>{who}{user.host === me?.host ? ' (you)' : ''}</strong>
                   <RoleLabel role={roleOf(user.host)} />
                   {isBanned(user.host) && <span className="cn-role-label is-banned">Banned</span>}
                 </span>
               </span>
+              {user.showHost && <span className="cn-preview">{user.host}</span>}
               {user.bio ? <span className="cn-preview">{user.bio}</span> : null}
             </span>
           </button>
@@ -237,7 +232,7 @@ export default function People({
           </div>
           )
         })}
-        {state === 'ready' && (results || []).length === 0 && (
+        {state === 'ready' && results.length === 0 && (
           <EmptyState icon={<Telescope />} title="No one found"
                       actions={query && query.includes('.') && (
                         <Button size="sm"

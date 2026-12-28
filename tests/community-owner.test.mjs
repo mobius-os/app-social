@@ -32,7 +32,7 @@ test('only the owner sees role controls, and handing over asks first', () => {
 test('People shows each member’s role, sorted owner first; there is no separate settings popup', () => {
   const people = read('ui/People.jsx')
   const app = read('index.jsx')
-  assert.match(people, /sortByRole\(results \|\| \[\], communityRoles\)\.map/)
+  assert.match(people, /peopleRows\(sortByRole\(results, communityRoles\)/)
   assert.match(people, /<RoleLabel role=\{roleOf\(user\.host\)\} \/>/)
   assert.doesNotMatch(app, /CommunitySettings|cn-nav-cog|onCommunitySettings/)
   assert.doesNotMatch(read('mobius.json'), /CommunitySettings/)
@@ -57,6 +57,7 @@ test('owners and admins ban ordinary members from their People row, not the prof
   // Never a moderator, and never yourself.
   assert.match(people, /const quickBan = canModerate && !roleOf\(user\.host\) && user\.host !== me\?\.host/)
   assert.match(people, /onClick=\{\(\) => changeBan\(user, !isBanned\(user\.host\)\)\}/)
+  assert.match(people, /for \(const host of target\.merged \|\| \[target\.host\]\)/)
   // The profile only manages roles, so only the owner sees that section.
   assert.match(people, /\{isOwner && profile\.host !== me\?\.host && \(/)
   assert.doesNotMatch(people, /changeBan\(profile/)

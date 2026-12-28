@@ -1,50 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, Mail } from '@openai/apps-sdk-ui/components/Icon'
 import { Alert, Button, Checkbox, EmptyState, Input, LoadingState, SearchField } from '@mobius/ui'
-import { chatListTime, createGroup, searchPeople } from '../api.js'
+import { cachedPeople, chatListTime, createGroup, loadDirectory } from '../api.js'
 import GroupPicture from './GroupPicture.jsx'
 import { Avatar } from './Board.jsx'
 import { useModalFocus } from './modalFocus.js'
-import { memberLabel, newConversationPlan } from './newConversation.js'
+import { peopleRows, matchingPeople, peopleNeedle, memberLabel, newConversationPlan } from './newConversation.js'
+import { useSharedHandles } from './sharedHandles.js'
 import { gifPreviewText } from '../gifs.js'
-import { noteAvatarDigests } from '../avatarHints.js'
-
-// The + picker keeps the people directory in memory so it opens with the list
-// already drawn. It shares People's saved copy and refreshes in the background.
-const DIRECTORY_FRESH_MS = 60_000
-let directory = null // { users, at }
-let directoryLoad = null
-
-function rememberDirectory(users) {
-  directory = { users, at: Date.now() }
-  window.mobius?.storage?.set('cache/people.json', { users, cached_at: directory.at }).catch(() => null)
-  return users
-}
-
-async function savedDirectory() {
-  if (directory) return directory
-  try {
-    const cached = await window.mobius?.storage?.get('cache/people.json')
-    if (Array.isArray(cached?.users) && !directory) {
-      noteAvatarDigests(cached.users)
-      directory = { users: cached.users, at: Number(cached.cached_at || 0) }
-    }
-  } catch { /* no saved copy yet */ }
-  return directory
-}
-
-function refreshDirectory() {
-  directoryLoad ||= searchPeople('', undefined, { background: true })
-    .then(found => rememberDirectory(found.users))
-    .finally(() => { directoryLoad = null })
-  return directoryLoad
-}
-
-// Warm the directory while the Chats tab is open, before + is tapped.
-async function prepareDirectory() {
-  const saved = await savedDirectory()
-  if (!saved || Date.now() - saved.at > DIRECTORY_FRESH_MS) refreshDirectory().catch(() => null)
-}
 
 function GroupAvatar({ name, gid, iconHash }) {
   return <GroupPicture gid={gid} hash={iconHash} name={name} />
@@ -106,13 +69,13 @@ function RowAvatar({ unread, children }) {
 }
 
 export default function Messages({
-  canCreate, me, conversations, groups, onOpenThread, onOpenGroup,
+  canCreate, me, conversations, feed, groups, onOpenThread, onOpenGroup,
   messageRequests, groupRequests, onOpenMessageRequest,
   onGroupsChanged, showToast, creating, setCreating, loadState, onRetry,
 }) {
   const [closed, setClosed] = useState({})
   const toggle = (key) => setClosed((prior) => ({ ...prior, [key]: !prior[key] }))
-  useEffect(() => { prepareDirectory() }, [])
+  useEffect(() => { loadDirectory({ background: true }).catch(() => null) }, [])
   const byRecent = (a, b) => (b.last_at || 0) - (a.last_at || 0)
   const requests = [
     ...(groupRequests || []).map((item) => ({ kind: 'group', key: item.gid, item })),
@@ -163,7 +126,7 @@ export default function Messages({
   }
 
   return (<>
-    <div className={`cn-content cn-screen cn-inbox${creating ? ' has-dialog' : ''}`}>
+    <div className="cn-content cn-inbox">
       {loadState === 'error' && <Alert className="cn-notice" tone="danger"
         actions={<Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>}>
         Conversations couldn’t be loaded. Your saved messages haven’t been removed.
@@ -190,7 +153,7 @@ export default function Messages({
 
       {creating && (
         <NewConversationSheet
-          me={me}
+          me={me} conversations={conversations} feed={feed}
           canCreateGroup={canCreate}
           onClose={() => setCreating(false)}
           onMessage={(host, handle) => { setCreating(false); onOpenThread(host, handle) }}
@@ -215,7 +178,7 @@ export default function Messages({
 // One picker for every new conversation: choosing one person opens your chat
 // with them; choosing more, or turning on "Create a group", creates a group
 // (which may start with one invitee or with nobody yet).
-function NewConversationSheet({ me, canCreateGroup, onClose, onMessage, onCreated, showToast }) {
+function NewConversationSheet({ me, conversations, feed, canCreateGroup, onClose, onMessage, onCreated, showToast }) {
   const [name, setName] = useState('')
   const [asGroup, setAsGroup] = useState(false)
   const [selected, setSelected] = useState({})
@@ -228,45 +191,40 @@ function NewConversationSheet({ me, canCreateGroup, onClose, onMessage, onCreate
   const submitting = useRef(false)
   const sheetRef = useModalFocus(true, () => { if (!submitting.current) onClose() })
 
-  const others = users => users.filter(user => user.host !== me?.host)
-  const [people, setPeople] = useState(() => (directory ? others(directory.users) : null))
+  const [directory, setDirectory] = useState(cachedPeople)
   useEffect(() => {
     let active = true
     setPeopleError(false)
-    ;(async () => {
-      const saved = await savedDirectory()
-      if (!active) return
-      if (saved) setPeople(others(saved.users))
-      if (saved && Date.now() - saved.at < DIRECTORY_FRESH_MS && !peopleAttempt) return
-      try {
-        const users = await refreshDirectory()
-        if (active) setPeople(others(users))
-      } catch {
-        if (active && !saved) { setPeople([]); setPeopleError(true) }
-      }
-    })()
+    const update = users => { if (active) setDirectory(users) }
+    loadDirectory({ onStale: update, force: !!peopleAttempt })
+      .then(update).catch(error => {
+        if (!active) return
+        if (error.status === 403) setDirectory(null)
+        setPeopleError(true)
+      })
     return () => { active = false }
-  }, [me?.host, peopleAttempt])
+  }, [peopleAttempt])
 
+  useSharedHandles(directory)
+  const people = directory ? peopleRows(directory, { me, conversations, feed, prefer: user => selected[user.host] }).filter(user => user.host !== me?.host) : null
   const chosen = (people || []).filter(user => selected[user.host])
   const plan = newConversationPlan({ chosen, asGroup, name, canCreateGroup, created, busy })
   const { isGroup } = plan
 
   async function submit(event) {
     event.preventDefault()
-    if (submitting.current) return
-    if (!isGroup && !created) {
-      if (chosen.length === 1) onMessage(chosen[0].host, chosen[0].handle)
-      return
-    }
+    if (submitting.current || plan.disabled) return
     const { groupName } = plan
-    if (!canCreateGroup || !groupName) return
     submitting.current = true
     setBusy(true)
     setError('')
     let saved = created
     try {
       if (!saved) {
+        if (!isGroup) {
+          onMessage(chosen[0].host, chosen[0].handle)
+          return
+        }
         saved = await createGroup(groupName, chosen.map(user => user.host))
         setCreated(saved)
         window.mobius?.signal?.('item_created', { type: 'group' })
@@ -275,7 +233,7 @@ function NewConversationSheet({ me, canCreateGroup, onClose, onMessage, onCreate
       const failed = Object.values(saved.invited || {}).filter(ok => !ok).length
       showToast(failed ? `Group created. ${failed} invitation${failed === 1 ? '' : 's'} could not be delivered.` : 'Group created', failed ? 'error' : 'success')
     } catch (failure) {
-      window.mobius?.signal?.('error', { message: failure.message, source: 'group_create' })
+      window.mobius?.signal?.('error', { message: failure.message, source: isGroup ? 'group_create' : 'new_chat' })
       setError(saved
         ? 'Your group was created, but couldn’t be opened. Open it again below—this won’t create a duplicate.'
         : failure.message || 'The group couldn’t be created. Please try again.')
@@ -286,29 +244,34 @@ function NewConversationSheet({ me, canCreateGroup, onClose, onMessage, onCreate
   }
 
   const locked = busy || !!created
-  const visiblePeople = (people || []).filter(user => (user.handle || '').toLowerCase().includes(query.trim().replace(/^@/, '').toLowerCase()))
+  const needle = peopleNeedle(query)
+  const visiblePeople = matchingPeople(people || [], needle)
   const { action, disabled: actionDisabled } = plan
   return (
     <div className="cn-scrim" role="dialog" aria-modal="true" aria-label="New conversation" onClick={busy ? undefined : onClose}>
-      <form ref={sheetRef} tabIndex={-1} className="cn-sheet cn-group-create" onClick={event => event.stopPropagation()} onSubmit={submit}>
+      <form ref={sheetRef} tabIndex={-1} className="cn-sheet cn-group-create cn-new-chat" onClick={event => event.stopPropagation()} onSubmit={submit}>
         {/* Outside the scrolling list, so it stays put while names scroll. */}
         <h3 className="cn-sheet-title">New conversation</h3>
         <SearchField className="cn-new-chat-search" value={query} onChange={setQuery}
                      autoComplete="off" spellCheck={false} enterKeyHint="search"
-                     placeholder="Search people by handle" label="Search people" disabled={locked} />
+                     placeholder="Search by handle" label="Search people" disabled={locked} />
         <div className="cn-group-create-body">
-          {people === null && <div className="cn-group-status" role="status">Loading people…</div>}
+          {!peopleError && people === null && <div className="cn-group-status" role="status">Loading people…</div>}
           {peopleError && <div className="cn-directory-error" role="alert">
-            <p>People couldn’t be loaded.</p>
+            <p>{people ? 'Couldn’t refresh. Showing saved people.' : 'People couldn’t be loaded.'}</p>
             <Button variant="outline" onClick={() => setPeopleAttempt(value => value + 1)}>Try again</Button>
           </div>}
           {!peopleError && people?.length === 0 && <p className="cn-sheet-body">No one else is in your directory yet.</p>}
           {!!people?.length && <div className="cn-group-member-list">
             {visiblePeople.map(user => <label className="cn-member-row" key={user.host}>
-              <input type="checkbox" checked={!!selected[user.host]} disabled={locked}
+              <input type="checkbox" checked={!!selected[user.host]}
+                     disabled={locked}
                      onChange={event => setSelected(prior => ({ ...prior, [user.host]: event.target.checked }))} />
               <Avatar name={user.handle} host={user.host} size="small" remote lazy />
-              <span className="cn-row-copy"><strong>{memberLabel(user)}</strong></span>
+              <span className="cn-row-copy">
+                <strong>{memberLabel(user)}</strong>
+                {user.showHost && <span className="cn-meta">{user.host}</span>}
+              </span>
             </label>)}
             {visiblePeople.length === 0 && <p className="cn-group-status">No matching people in this directory.</p>}
           </div>}
@@ -329,7 +292,7 @@ function NewConversationSheet({ me, canCreateGroup, onClose, onMessage, onCreate
           <div className="cn-sheet-actions">
             <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
             <Button type="submit" disabled={actionDisabled}>
-              {busy ? (created ? 'Opening…' : 'Creating…') : action}
+              {busy ? (!isGroup || created ? 'Opening…' : 'Creating…') : action}
             </Button>
           </div>
         </div>

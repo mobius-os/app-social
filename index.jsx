@@ -3,6 +3,7 @@ import { Chat, Globe, Users } from '@openai/apps-sdk-ui/components/Icon'
 import { Alert, AppHeader, AppIcon, AppShell, Button, EmptyState, useToast } from '@mobius/ui'
 import { CSS } from './theme.js'
 import * as api from './api.js'
+import { confirmSharedHandles } from './ui/newConversation.js'
 import Board, { Avatar } from './ui/Board.jsx'
 import { primeAvatar } from './avatarCache.js'
 import { noteBoardAvatarDigests } from './avatarHints.js'
@@ -62,18 +63,19 @@ function ParticipationNotice({ me, state, busy, onJoin, onCheck }) {
 }
 
 function JoinAccess({ area, me, loading, busy, error, onJoin }) {
+  if (loading) return <div className="cn-center" role="status">Loading {area}…</div>
   return (
-    <div className="cn-content cn-screen">
+    <div className="cn-content">
       <EmptyState icon={area === 'Chats' ? <Chat /> : <Users />} title={`Join Social to see ${area}`}
                   actions={(
-                    <Button onClick={onJoin} disabled={loading || busy}>
-                      {loading ? 'Checking account…' : busy ? 'Joining…' : 'Join Social'}
+                    <Button onClick={onJoin} disabled={busy}>
+                      {busy ? 'Joining…' : 'Join Social'}
                     </Button>
                   )}>
         Community is open to read. Join to see {area.toLowerCase()} and take part.
       </EmptyState>
       {error && <p className="cn-inline-error cn-join-note" role="alert">{error}</p>}
-      {!loading && me?.handle && <p className="cn-join-note">Joining shares @{me.handle} and your profile photo, not your name or email.</p>}
+      {me?.handle && <p className="cn-join-note">Joining shares @{me.handle} and your profile photo, not your name or email.</p>}
     </div>
   )
 }
@@ -400,11 +402,8 @@ export default function App({ appId, token }) {
         .then((blob) => setAppIconUrl(URL.createObjectURL(blob)))
         .catch(() => {})
       if (meRef.current?.joined && meRef.current?.registration !== 'missing') {
-        api.searchPeople('', undefined, { background: true })
-          .then((found) => window.mobius?.storage?.set('cache/people.json', {
-            users: found.users,
-            cached_at: Date.now(),
-          }))
+        api.loadDirectory({ background: true })
+          .then(confirmSharedHandles)
           .catch(() => null)
       }
     }
@@ -684,7 +683,8 @@ export default function App({ appId, token }) {
   // counts as the Chats tab, and choosing any tab leaves the chat.
   const appIcon = <AppIcon src={appIconUrl || undefined} name="Social" size={34} />
   const renderHeader = (activeTab, onSelect) => (
-    <AppHeader className="cn-header" title="Social" icon={appIcon} actions={<>
+    <>
+      <AppHeader className="cn-header" title="Social" icon={appIcon} actions={<>
         <MainNavigation className="cn-nav-wide" tab={activeTab} unread={unread}
                         boardActivity={boardActivity} onSelect={onSelect} />
         <MainNavigation className="cn-nav-mobile" tab={activeTab} unread={unread}
@@ -700,11 +700,11 @@ export default function App({ appId, token }) {
             <span>{`@${me.handle}`}</span>
           </div>
         ) : null}
-      </>}>
+      </>} />
       {!canParticipate && meState !== 'loading' && (
         <p className="cn-header-note">Community is open to read. Join to message and open Chats and People.</p>
       )}
-    </AppHeader>
+    </>
   )
   function leaveThreadFor(next) {
     closeThread()
@@ -807,7 +807,7 @@ export default function App({ appId, token }) {
         )}
         {tab === 'messages' && (
           canParticipate ? (
-            <Messages canCreate={canParticipate} me={me} conversations={activeConversations} groups={activeGroups}
+            <Messages feed={feed} canCreate={canParticipate} me={me} conversations={activeConversations} groups={activeGroups}
                       messageRequests={pendingConversations} groupRequests={pendingGroups}
                       loadState={messagesState} onRetry={loadConversations}
                       creating={creatingGroup} setCreating={setCreatingGroup}
@@ -822,7 +822,7 @@ export default function App({ appId, token }) {
           )
         )}
         {tab === 'people' && (
-          canParticipate ? <People me={me} canMessage={canParticipate}
+          canParticipate ? <People me={me} canMessage={canParticipate} feed={feed} conversations={activeConversations}
                   communityRoles={communityRoles} bannedHosts={bannedHosts}
                   onRolesChanged={() => loadFeed()}
                   onMessage={(host, name) => openThread(host, name)} showToast={showToast}

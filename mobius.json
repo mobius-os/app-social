@@ -98,6 +98,7 @@
     "ui/gifFocus.js",
     "ui/modalFocus.js",
     "ui/newConversation.js",
+    "ui/sharedHandles.js",
     "ui/GroupDetails.jsx",
     "ui/GroupPicture.jsx",
     "boardNavigation.js",

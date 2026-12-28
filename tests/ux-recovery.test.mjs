@@ -81,7 +81,7 @@ test('message text stays selectable and reply uses an explicit touch target', ()
   assert.match(theme, /\.cn-message-line:focus-within \.cn-msg-toolbar/)
   assert.match(theme, /@media \(hover: none\)[\s\S]*\.cn-msg-tool, \.cn-msg-toolbar \.cn-bubble-reply \{ width: 44px; height: 44px; \}/)
   assert.doesNotMatch(theme, /\.cn-bubble-reply \{ display: none; \}/)
-  assert.match(theme, /\.cn-composer-send svg \{[^}]*width: 24px; height: 24px; \}/)
+  assert.match(theme, /\.cn-composer-send svg \{[^}]*width: calc\(var\(--cn-composer-icon\) \+ 2px\);/)
   assert.match(theme, /\.cn-composer-send svg path \{[\s\S]*stroke-width: \.24;/)
 })
 
@@ -119,18 +119,21 @@ test('Community and replies use the same Möbius chat composer primitive', () =>
   assert.match(board, /<ComposerAttachmentButton/)
   assert.match(board, /SelectedImagesStrip selected=\{selectedImages\}/)
   assert.match(composer, /className="cn-composer-input-line"/)
-  assert.match(theme, /\.cn-composer-pill \{[^}]*min-height: 48px;[^}]*border-radius: 24px;/s)
-  // Same focus as the shell composer: a brighter neutral edge, no glow.
-  assert.match(theme, /\.cn-composer-pill:focus-within \{[^}]*border-color: var\(--cn-focus-edge\);[^}]*box-shadow: none;/)
-  // A 44px target that still draws the 40px send circle inside the pill.
-  assert.match(theme, /\.cn-composer-send \{[^}]*width: 44px; height: 44px; margin: -2px;/s)
-  // Send is the shell's inverted circle (--strong-fill / --strong-fg).
-  assert.match(theme, /\.cn-composer-send::before \{[^}]*inset: 2px;[^}]*background: var\(--cn-strong\);/s)
-  assert.match(theme, /--cn-strong: var\(--strong-fill, var\(--text\)\);/)
+  // The chat composer's shared sizes: a 44px field on phones, 36px on desktop.
+  assert.match(theme, /\.cn-composer \{[^}]*--cn-composer-height: 36px;[^}]*--cn-composer-slot: 32px;/s)
+  assert.match(theme, /@media \(max-width: 620px\) \{\s*\.cn-composer \{ --cn-composer-height: 44px; --cn-composer-slot: 36px;/)
+  assert.match(theme, /\.cn-composer-pill \{[^}]*min-height: var\(--cn-composer-height\);[^}]*border-radius: calc\(var\(--cn-composer-height\) \/ 2\);/s)
+  // Same focus as the shell composer: a brighter rim, no glow.
+  assert.match(theme, /\.cn-composer-pill:focus-within \{ --cn-composer-rim: 21%; \}/)
+  // A 44px target that draws the slot-sized send disc inside the pill.
+  assert.match(theme, /\.cn-composer-send \{[^}]*width: 44px; height: 44px;\s*margin: calc\(0px - var\(--cn-send-overhang\)\)/s)
+  // Send is the shell's violet disc (--accent-fill / --accent-fg).
+  assert.match(theme, /\.cn-composer-send::before \{[^}]*inset: calc\(var\(--cn-send-overhang\) \+ 2px\)[^}]*background: var\(--accent-fill, var\(--accent\)\);/s)
+  assert.match(composer, /<ArrowRight aria-hidden="true" \/>/)
   // A disabled send keeps its resting fill under the pointer.
   assert.match(theme, /\.cn-composer-send:hover:not\(:disabled\)::before \{/)
   assert.doesNotMatch(theme, /\.cn-composer-send:hover::before/)
-  assert.match(theme, /\.cn-composer-attach \{[^}]*width: 48px; height: 48px;/s)
+  assert.match(theme, /\.cn-composer-attach \{[^}]*width: var\(--cn-composer-height\); height: var\(--cn-composer-height\);/s)
 })
 
 test('Community success actions stay quiet and image previews expose real zoom controls', () => {
@@ -239,9 +242,12 @@ test('people and accepted messages use real avatars without flooding a large dir
   assert.match(people, /<Avatar name=\{user\.handle\} host=\{user\.host\} remote lazy \/>/)
   assert.match(messages, /remote=\{!isRequest\}/)
   assert.match(messages, /host=\{isRequest \? undefined : item\.peer\}/)
-  assert.match(people, /cache\/people\.json/)
-  assert.match(people, /DIRECTORY_CACHE_MAX_AGE_MS = 60_000/)
-  assert.match(app, /api\.searchPeople\('', undefined, \{ background: true \}\)/)
+  const api = readFileSync(new URL('../api.js', import.meta.url), 'utf8')
+  assert.match(people, /loadDirectory\(/)
+  assert.match(api, /cache\/people\.json/)
+  assert.match(api, /DIRECTORY_CACHE_MAX_AGE_MS = 60_000/)
+  assert.match(app, /api\.loadDirectory\(\{ background: true \}\)/)
+  assert.match(api, /searchPeople\('', undefined, \{ background, priority: directoryPriority \}\)/)
   assert.match(board, /subscribeAvatar\(record, update\)/)
   assert.doesNotMatch(board, /AVATAR_CONCURRENCY/)
   assert.match(app, /primeAvatar\(result\.me\?\.host, result\.me\?\.avatar\)/)
@@ -282,9 +288,12 @@ test('navigation uses one component inside both desktop and mobile toolbars', ()
   assert.match(app, /<AppHeader className="cn-header" title="Social"/)
   assert.match(theme, /\.cn-nav-wide \{ display: none; \}/)
   assert.match(wide, /\.cn-nav-mobile \{ display: none; \}/)
-  assert.match(wide, /\.cn-nav-wide \{[\s\S]*display: flex;[\s\S]*margin: 0 0 0 auto;/)
+  assert.match(wide, /\.cn-nav-wide \{[\s\S]*display: flex;[^}]*align-self: stretch;/)
   assert.match(wide, /\.cn-nav-wide \.cn-nav-item \{[\s\S]*min-height: 44px;/)
-  const header = app.slice(app.indexOf('<AppHeader className="cn-header"'), app.indexOf('</AppHeader>'))
+  // Desktop tabs are plain text with an underline, never filled pills.
+  assert.match(wide, /\.cn-nav-wide \.cn-nav-item \{[^}]*background: none;/)
+  assert.match(wide, /\.cn-nav-wide \.cn-nav-item\.is-active::after \{ background: currentColor; \}/)
+  const header = app.slice(app.indexOf('<AppHeader className="cn-header"'), app.indexOf('</>} />'))
   assert.match(header, /className="cn-nav-mobile"/)
   assert.match(theme, /\.cn-composer-footer\s*\{[^}]*position: absolute;[^}]*bottom:/s)
 })

@@ -9,6 +9,8 @@ import {
   setGroupAdmin, setGroupIcon,
 } from '../api.js'
 import { Avatar } from './Board.jsx'
+import { confirmSharedHandles, matchingPeople, peopleNeedle, peopleRows } from './newConversation.js'
+import { useSharedHandles } from './sharedHandles.js'
 import { useModalFocus } from './modalFocus.js'
 import { canManageGroup, groupRole, memberActions, roleLabel } from './groupRoles.js'
 import GroupPicture, { prepareGroupPicture, rememberGroupIcon } from './GroupPicture.jsx'
@@ -281,10 +283,21 @@ export function AddPeople({ group, me, onClose, onUpdated }) {
 
   async function invite(event) {
     event.preventDefault()
-    const host = address.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '')
-    if (!host || submitting.current) return
+    const input = address.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '')
+    if (!input || submitting.current) return
     submitting.current = true; setBusy(true); setError(''); setNotice('')
     try {
+      let host = input
+      if (input.startsWith('@') || !input.includes('.')) {
+        // The loaded list is capped, so ask who has this handle now.
+        const handle = peopleNeedle(input)
+        const { users } = await searchPeople(handle)
+        await Promise.all(confirmSharedHandles(users))
+        const [person, another] = invitees(users).filter(row => row.handle?.toLowerCase() === handle)
+        if (another) throw new Error(`More than one address uses @${handle}. Choose one from the list.`)
+        if (!person) throw new Error('Choose a person or enter a full Möbius address.')
+        host = person.host
+      }
       const result = await addGroupMember(group.gid, host)
       // Older deployed servers return delivery only; read the exact roster fresh.
       const updated = result.members ? mergeReply(group, result) : await getGroup(group.gid)
@@ -303,20 +316,22 @@ export function AddPeople({ group, me, onClose, onUpdated }) {
   }
 
   const members = group.members || []
-  const matches = people.filter(person => person.host !== me?.host
-    && `${person.handle || ''} ${person.host}`.toLowerCase().includes(address.trim().toLowerCase()))
+  const isMember = person => members.some(member => member.host === person.host)
+  useSharedHandles(people)
+  const invitees = users => peopleRows(users, { me, prefer: isMember }).filter(person => person.host !== me?.host)
+  const matches = matchingPeople(invitees(people), peopleNeedle(address))
   return <div className="cn-scrim" role="dialog" aria-modal="true" aria-label="Add people" onClick={close}>
     <div ref={sheetRef} tabIndex={-1} className="cn-sheet cn-group-create" onClick={event => event.stopPropagation()}>
       <div className="cn-group-create-body">
         <div className="cn-dialog-head"><h3 className="cn-sheet-title">Add people</h3></div>
         <form id="cn-add-member" onSubmit={invite}>
-          <p className="cn-sheet-body">Choose someone or enter their Möbius address—even if they use a different community.</p>
-          <label className="cn-field-label" htmlFor="cn-invite-address">Möbius address</label>
-          <Input id="cn-invite-address" value={address} onChange={event => setAddress(event.target.value)} placeholder="friend.example.com" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={busy} required />
+          <p className="cn-sheet-body">Choose someone by handle. Outside your community, enter a full Möbius address.</p>
+          <label className="cn-field-label" htmlFor="cn-invite-address">Handle or address</label>
+          <Input id="cn-invite-address" value={address} onChange={event => setAddress(event.target.value)} placeholder="Search by handle" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={busy} required />
           {directoryError && <div className="cn-directory-error"><p>The directory couldn’t be loaded. You can still enter an address.</p><Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Retry directory</Button></div>}
-          <div className="cn-group-member-list">{matches.map(person => <button type="button" className="cn-row" key={person.host} disabled={busy} onClick={() => setAddress(person.host)}>
-            <Avatar name={person.handle} host={accepted ? person.host : undefined} size="small" remote /><span className="cn-row-copy"><strong>{memberName(person)}</strong><span className="cn-meta">{person.host}</span></span>
-            {members.some(member => member.host === person.host) && <span className="cn-meta">Member</span>}
+          <div className="cn-group-member-list">{matches.map(person => <button type="button" className="cn-row" key={person.host} disabled={busy} onClick={() => setAddress(person.handle && !person.showHost ? memberName(person) : person.host)}>
+            <Avatar name={person.handle} host={accepted ? person.host : undefined} size="small" remote /><span className="cn-row-copy"><strong>{memberName(person)}</strong>{person.showHost && <span className="cn-preview">{person.host}</span>}</span>
+            {isMember(person) && <span className="cn-meta">Member</span>}
           </button>)}</div>
           {notice && <p className="cn-group-status" role="status">{notice}</p>}
           {!!failedNotices.length && <div className="cn-directory-error" role="status"><strong>Not reached</strong><ul>{failedNotices.map(host => <li key={host}>{host}</li>)}</ul></div>}

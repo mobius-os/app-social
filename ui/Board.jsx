@@ -50,7 +50,7 @@ const hostKey = (h) => String(h || '').trim().toLowerCase()
 
 function rememberReplies(key, result) {
   replyCache.delete(key)
-  replyCache.set(key, { result, updatedAt: Date.now(), promise: null, background: false })
+  replyCache.set(key, { result, updatedAt: Date.now(), promise: null })
   while (replyCache.size > REPLY_CACHE_LIMIT) {
     replyCache.delete(replyCache.keys().next().value)
   }
@@ -61,21 +61,21 @@ function cachedReplies(postId, { force = false, afterChange = false, background 
   const existing = replyCache.get(key)
   const fresh = existing?.result && Date.now() - existing.updatedAt < REPLY_CACHE_TTL_MS
   if (!force && fresh) return Promise.resolve(existing.result)
-  // A tap must not wait behind queued prefetches: only share an in-flight
-  // request that is at least as urgent as this one. A read after a change
-  // (`afterChange`) must postdate it, so it never joins an earlier request;
-  // ordinary polls and reopened threads still share one.
-  if (!afterChange && existing?.promise && (background || !existing.background)) return existing.promise
+  // A tap promotes queued work or joins it in flight. Reads after a write
+  // must still start fresh, and only the newest request owns the cache.
+  if (!afterChange && existing?.promise) {
+    if (!background) existing.priority?.promote?.()
+    return existing.promise
+  }
 
-  // A superseded request (a prefetch overtaken by a tap) must not overwrite
-  // the entry its successor now owns.
+  const priority = background ? {} : null
   const owns = () => replyCache.get(key)?.promise === promise
-  const promise = getReplies(key, { background }).then((result) => {
+  const promise = getReplies(key, { background, priority }).then((result) => {
     if (owns()) rememberReplies(key, result)
     return result
   }).catch((error) => {
     if (owns()) {
-      if (existing?.result) replyCache.set(key, { ...existing, promise: null })
+      if (existing?.result) replyCache.set(key, { ...existing, promise: null, priority: null })
       else replyCache.delete(key)
     }
     throw error
@@ -84,7 +84,7 @@ function cachedReplies(postId, { force = false, afterChange = false, background 
     result: existing?.result || null,
     updatedAt: existing?.updatedAt || 0,
     promise,
-    background,
+    priority,
   })
   return promise
 }
@@ -1207,7 +1207,7 @@ export default function Board({
   const replyOverLimit = gifTextOverflow(replyDraft, replyGif.gif, TEXT_LIMITS.reply)
 
   return (
-    <div className="cn-content cn-screen cn-board-chat">
+    <div className="cn-content cn-board-chat">
       {boardTarget?.status === 'loading' && <p className="cn-intent-status" role="status">Opening the community conversation…</p>}
       {intentState === 'loading' && (
         <p className="cn-intent-status" role="status">Checking for a saved draft…</p>
