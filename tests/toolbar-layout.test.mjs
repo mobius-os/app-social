@@ -61,9 +61,12 @@ test('the date steps aside only while the edit and delete buttons show', { skip:
         return look()
       }
       const focus = async name => { await run(`document.querySelector('${name}').focus()`); return look() }
+      // Headless shell starts with the pointer on the post, so move it off before reading the resting state.
+      const pointAway = () => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 490 })
+      await pointAway()
       const seen = { rest: await look(),
         post: await point('.cn-post-copy'), reply: await point('.cn-inline-replies') }
-      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 490 })
+      await pointAway()
       return { ...seen, writing: await focus('textarea'), action: await focus('.cn-own-action') }
     } })
     const hidden = { shown: false, aside: false }, shown = { shown: true, aside: true }
