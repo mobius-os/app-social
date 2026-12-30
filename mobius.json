@@ -11,6 +11,15 @@
   "entry": "index.jsx",
   "icon": "icon.png",
   "offline_capable": false,
+  "runtime": {
+    "imports": [
+      "react",
+      "react-dom",
+      "@openai/apps-sdk-ui/components/Icon",
+      "@mobius/ui"
+    ],
+    "esm_deps": []
+  },
   "permissions": {
     "identity_manage": true
   },

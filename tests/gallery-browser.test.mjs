@@ -82,6 +82,7 @@ test('gallery opens the clicked image, browses, preserves zoom gestures and reco
       input: fixture, platform: 'browser', tsconfig: false,
       resolve: { alias: {
         '@openai/apps-sdk-ui/components/Icon': join(modules, '@openai/apps-sdk-ui/dist/es/components/Icon/index.js'),
+        '@mobius/ui': join(modules, '../public/mobius-ui.js'),
         react: join(modules, 'react'), 'react-dom': join(modules, 'react-dom'),
       } },
       transform: { define: { 'process.env.NODE_ENV': "'production'" }, jsx: 'react-jsx', target: 'es2022' },

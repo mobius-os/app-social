@@ -25,7 +25,7 @@ async function renderFixture(source) {
     const { rolldown } = await import(pathToFileURL(require.resolve('rolldown')))
     const fixture = join(folder, 'fixture.jsx')
     await writeFile(fixture, source)
-    const bundle = await rolldown({ input: fixture, resolve: { modules: [modules] }, transform: { jsx: 'react-jsx', define: { 'process.env.NODE_ENV': '"production"' } } })
+    const bundle = await rolldown({ input: fixture, resolve: { modules: [modules], alias: { '@mobius/ui': join(modules, '../public/mobius-ui.js') } }, transform: { jsx: 'react-jsx', define: { 'process.env.NODE_ENV': '"production"' } } })
     const { output } = await bundle.generate({ format: 'esm' })
     await bundle.close()
     const html = join(folder, 'fixture.html')

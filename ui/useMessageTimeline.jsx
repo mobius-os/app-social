@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, Clock, Warning } from '@openai/apps-sdk-ui/components/Icon'
+import { Button, Spinner } from '@mobius/ui'
 import Composer, { ComposerAttachmentButton, ComposerFooter } from './Composer.jsx'
 import { ReplyTarget } from './MessageBubble.jsx'
 import { prepareImage, SelectedImageStrip } from './Media.jsx'
@@ -399,8 +400,8 @@ export function MessageTimeline({ timeline, header, empty, children }) {
           {loadingEarlier ? 'Loading earlier messages…' : 'Load earlier messages'}
         </button>
       )}
-      {loadError && <div className="cn-directory-error" role="alert"><p>{loadError}</p><button className="cn-btn cn-btn-secondary" onClick={() => earlierFailed.current ? loadEarlier() : refresh()}>Try again</button></div>}
-      {messages === null && !loadError && <div className="cn-center cn-history-loading" role="status"><div className="cn-spinner" /><span>Loading messages…</span></div>}
+      {loadError && <div className="cn-directory-error" role="alert"><p>{loadError}</p><Button variant="outline" size="sm" onClick={() => earlierFailed.current ? loadEarlier() : refresh()}>Try again</Button></div>}
+      {messages === null && !loadError && <div className="cn-center cn-history-loading" role="status"><Spinner size={24} label="" /><span>Loading messages…</span></div>}
       {messages !== null && messages.length === 0 && empty}
       {/* The live region starts once history has loaded, so the backlog
           present at that moment is not announced; only later arrivals are. */}

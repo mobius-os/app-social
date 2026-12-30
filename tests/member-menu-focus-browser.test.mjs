@@ -67,8 +67,7 @@ async function drive(send) {
   await until("document.querySelectorAll('.cn-gm-row').length === 2", 'the member rows')
   const colours = await evaluate(`(() => {
     const probe = value => { const p = document.createElement('i'); p.style.color = value; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c }
-    return { accent: probe('var(--accent)'), wash: probe('var(--cn-wash)'), danger: probe('var(--danger-fill)'),
-      ink: probe('var(--accent-fg)'), surface: probe('var(--surface)') }
+    return { accent: probe('var(--accent)'), wash: probe('var(--cn-wash)'), danger: probe('color-mix(in srgb, var(--danger) 10%, transparent)'), surface: probe('var(--surface)') }
   })()`)
 
   // Pointer first, as a fresh visitor: a click opens the menu (focusing its
@@ -126,6 +125,7 @@ test('member menu shows a clear ring on keyboard focus and only the wash under t
       input: fixture, platform: 'browser', tsconfig: false,
       resolve: { alias: {
         '@openai/apps-sdk-ui/components/Icon': join(modules, '@openai/apps-sdk-ui/dist/es/components/Icon/index.js'),
+        '@mobius/ui': join(modules, '../public/mobius-ui.js'),
         react: join(modules, 'react'), 'react-dom': join(modules, 'react-dom'),
       } },
       transform: { define: { 'process.env.NODE_ENV': "'production'" }, jsx: 'react-jsx', target: 'es2022' },
@@ -150,9 +150,7 @@ test('member menu shows a clear ring on keyboard focus and only the wash under t
         const ratio = contrast(step.outlineColor, step.background, colours.surface)
         assert.ok(ratio >= 3, `${step.label} ring is ${ratio.toFixed(2)}:1 on its fill; ${where}`)
       }
-      for (const step of steps.slice(0, 3)) assert.equal(step.outlineColor, colours.accent, where)
-      // On the red destructive fill the ring takes the item's own ink.
-      assert.equal(steps[3].outlineColor, colours.ink, where)
+      for (const step of steps) assert.equal(step.outlineColor, colours.accent, where)
       assert.equal(steps[0].background, colours.wash, where)
       assert.equal(steps[3].background, colours.danger, where)
       assert.equal(clicked.focusVisible, false, where)
